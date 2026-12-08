@@ -47,19 +47,30 @@ jobs:
           ref: master
           fetch-depth: 0
 
-      # Nothing goes out that CI has not passed: the last CI run for this exact
-      # commit must have succeeded.
+      # Nothing goes out that CI has not passed. A run still in progress —
+      # the release started right after a merge — is waited for.
       - name: Require a green CI run for this commit
+        timeout-minutes: 30
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse HEAD)"
-          conclusion="$(gh run list --workflow ci.yml --commit "$sha" --event push \
-            --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::CI for $sha is '$conclusion', not 'success'. Wait for it, or fix it, then run the release again."
+          id="$(gh run list --workflow ci.yml --commit "$sha" --event push \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$id" ]; then
+            echo "::error::No CI run for $sha. Push it to master and let CI run first."
             exit 1
           fi
+          if [ "$(gh run view "$id" --json status --jq .status)" != "completed" ]; then
+            echo "CI run $id for $sha is still running; waiting for it"
+            gh run watch "$id" --interval 30 > /dev/null || true
+          fi
+          conclusion="$(gh run view "$id" --json conclusion --jq .conclusion)"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI run $id for $sha ended '$conclusion'. Fix it, then run the release again."
+            exit 1
+          fi
+          echo "CI run $id for $sha passed"
 
       # Node 22, like CI: the dev dependencies' native modules ship binaries
       # for it. Trusted publishing needs npm 11.5.1+, installed in the next step.
