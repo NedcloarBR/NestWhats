@@ -83,6 +83,7 @@ export const PORTABLE_EVENTS: ReadonlySet<string> = new Set<string>([
 	...DERIVED_CONNECTION_EVENTS,
 	"messageStatus",
 	"presenceUpdate",
+	"callUpdate",
 ]);
 
 /**
@@ -106,15 +107,16 @@ export const ADAPTER_OWN_EVENTS = [
 /**
  * The NestWhats contract plus every native event, in NestWhats spelling.
  *
- * `messageStatus` and `presenceUpdate` are listed explicitly: they are
- * portable events this adapter derives from `messages.update`,
- * `message-receipt.update` and `presence.update`, so they are in neither
- * source. The passkey events are the adapter's own.
+ * `messageStatus`, `presenceUpdate` and `callUpdate` are listed explicitly:
+ * they are portable events this adapter derives from `messages.update`,
+ * `message-receipt.update`, `presence.update` and `call`, so they are in
+ * neither source. The passkey events are the adapter's own.
  */
 export const SUPPORTED_EVENTS: ReadonlySet<string> = new Set<string>([
 	...NESTWHATS_ADAPTER_EVENTS,
 	"messageStatus",
 	"presenceUpdate",
+	"callUpdate",
 	...ADAPTER_OWN_EVENTS,
 	...NATIVE_TO_NESTWHATS.values(),
 ]);

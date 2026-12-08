@@ -4,6 +4,7 @@ export * from "./adapter-events.interface.js";
 export * from "./adapter-factory.interface.js";
 export * from "./adapter-options-schema.js";
 export * from "./adapter-platform.js";
+export * from "./call.js";
 export * from "./capability-error.js";
 export * from "./client-status.enum.js";
 export * from "./connection-event-source.js";

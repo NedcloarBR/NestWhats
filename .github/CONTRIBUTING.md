@@ -50,3 +50,20 @@ You can help contribute by:
 - Translation language files (help with previous translations or make support for another language)
 - Optimization on files. (Know a better way on a function, make a pull request and I'll have a look)
 - Donating (Donating helps me stay motivated to providing open source code, that anyone can use)
+
+### 6. How releases happen
+
+Releases are started by hand: **Actions → Release → Run workflow**, from `master`. Choose `all` or a list of packages (`core,platform-baileys`), and leave *dry run* on to see the plan first. The run refuses to start unless CI passed for the commit at the tip of `master`.
+
+The version of each package still comes from its commits since its last tag:
+
+| Commit | Release |
+|---|---|
+| `feat!:` or a `BREAKING CHANGE:` footer | major |
+| `feat:` | minor |
+| `fix:`, `perf:`, or a security fix | patch |
+| anything else (`docs`, `refactor`, `test`, `chore`, …) | none on its own; it goes into the next changelog |
+
+A package counts as changed when a commit touches files inside it — a `fix` that changes two packages makes both releasable. A package is refused if it needs a sibling version that is not published yet (say, a platform requiring `nestwhats ^4.1.0` while the core is still 4.0.2): release both in the same run.
+
+To see the plan locally, run `node scripts/release.mjs` (optionally `--packages core,platform-baileys`); without `--publish` it touches nothing.

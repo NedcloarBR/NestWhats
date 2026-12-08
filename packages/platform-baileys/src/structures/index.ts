@@ -7,5 +7,6 @@ export * from "./message-type.map.js";
 export * from "./newsletter.js";
 export * from "./poll.js";
 export * from "./privacy.js";
+export * from "./rich-send.js";
 export * from "./socket-handle.js";
 export * from "./timestamp.js";

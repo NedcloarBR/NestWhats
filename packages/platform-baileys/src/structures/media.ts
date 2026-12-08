@@ -51,6 +51,14 @@ export function toSendContent(
 	return { document: data, mimetype, fileName: filename, caption };
 }
 
+/** `fileLength` arrives as a number or a protobuf Long. */
+export function mediaSize(content: MediaContent): number | undefined {
+	const length = content.fileLength;
+	if (length === null || length === undefined) return undefined;
+	const size = Number(length);
+	return Number.isFinite(size) && size > 0 ? size : undefined;
+}
+
 /**
  * A downloaded attachment as the portable shape. Baileys keeps the metadata on
  * the message and hands back only bytes, so both are needed.
@@ -59,8 +67,14 @@ export function toNestWhatsMedia(
 	data: Buffer,
 	content: MediaContent,
 ): NestWhatsMedia {
+	return { data, ...mediaMetadata(content) };
+}
+
+/** What the message says about its attachment, without the bytes. */
+export function mediaMetadata(
+	content: MediaContent,
+): Omit<NestWhatsMedia, "data"> {
 	return {
-		data,
 		mimetype: content.mimetype ?? "application/octet-stream",
 		filename:
 			"fileName" in content ? (content.fileName ?? undefined) : undefined,

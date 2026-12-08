@@ -1,6 +1,4 @@
 import { EventEmitter } from "node:events";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 import { Logger } from "@nestjs/common";
 import {
 	areJidsSameUser,
@@ -23,7 +21,6 @@ import {
 	normalizeMessageContent,
 	proto,
 	type SocketConfig,
-	useMultiFileAuthState,
 	type WAMessage,
 	type WAMessageKey,
 	WAMessageStatus,
@@ -45,6 +42,13 @@ import {
 	type PresenceState,
 } from "nestwhats";
 import { toString as QRCodeString } from "qrcode";
+import {
+	type BaileysAuthSession,
+	type BaileysAuthStore,
+	importLegacySession,
+	MultiFileAuthStore,
+	sessionDirFor,
+} from "./auth/index.js";
 import { ChatStore } from "./chat-store.js";
 import {
 	NATIVE_TO_NESTWHATS,
@@ -53,6 +57,7 @@ import {
 	toDisconnectReason,
 	toMessageStatus,
 	toNativePresence,
+	toNestWhatsCall,
 	toPresenceState,
 } from "./events/index.js";
 import { GroupMetadataCache } from "./group-metadata-cache.js";
@@ -65,6 +70,7 @@ import {
 	type PasskeyResult,
 	type WebAuthnAssertion,
 } from "./passkey/index.js";
+import { withPortableErrors } from "./portable-errors.js";
 import {
 	BaileysChat,
 	BaileysContact,
@@ -85,17 +91,30 @@ import { TtlCache } from "./ttl-cache.js";
 /**
  * Everything Baileys' own `SocketConfig` accepts — `syncFullHistory`,
  * `markOnlineOnConnect`, the timeouts, the caches — plus what this adapter
- * adds. `auth` and `browser` are the adapter's to build: the first from the
- * client's own session folder, the second from `deviceName` and `browserName`.
+ * adds. `auth` and `browser` are the adapter's to build: the first from
+ * `authStore`, the second from `deviceName` and `browserName`.
  */
 export interface BaileysAdapterOptions
 	extends Partial<Omit<SocketConfig, "auth" | "browser">> {
 	/**
-	 * Where credentials live. Each client keeps its own `session-<name>`
-	 * folder inside it, so two clients never share a session. Defaults to
-	 * `.baileys_auth`.
+	 * Where credentials live, one session per client. Defaults to a
+	 * {@link MultiFileAuthStore} in `authDir`, which Baileys does not
+	 * recommend in production: use {@link SqliteAuthStore}, or a store on the
+	 * application's own database built with `createAuthStore`.
+	 */
+	authStore?: BaileysAuthStore;
+	/**
+	 * The folder of the default file store: each client keeps its own
+	 * `session-<name>` folder inside it. With another `authStore`, it is where
+	 * existing sessions are imported from. Defaults to `.baileys_auth`.
 	 */
 	authDir?: string;
+	/**
+	 * With an `authStore` other than files, copy a client's `session-<name>`
+	 * folder from `authDir` into it the first time it starts unpaired, so
+	 * switching stores does not mean linking again. Defaults to true.
+	 */
+	importLegacySession?: boolean;
 	/**
 	 * Link by pairing code instead of QR: the number to link, with country
 	 * code and no punctuation. The code is emitted as `pairingCode` and typed
@@ -183,24 +202,33 @@ export interface BaileysAdapterOptions
 	messageCacheMax?: number;
 }
 
-const DEFAULT_AUTH_DIR = ".baileys_auth";
 const DEFAULT_PASSKEY_TIMEOUT_MS = 60_000;
+
+let imageLibraryChecked = false;
+
+/**
+ * Baileys 7.1.1 stopped installing `sharp`. Without it or `jimp`, images and
+ * videos still send, only without a thumbnail — easy to miss, so say it once.
+ */
+async function warnWithoutImageLibrary(): Promise<void> {
+	if (imageLibraryChecked) return;
+	imageLibraryChecked = true;
+	for (const name of ["sharp", "jimp"]) {
+		const found = await import(name).then(
+			() => true,
+			() => false,
+		);
+		if (found) return;
+	}
+	new Logger("Baileys").warn(
+		"Neither `sharp` nor `jimp` is installed: images and videos will be sent without a thumbnail. Install one of them to get previews.",
+	);
+}
 
 /** An answer to a passkey challenge that has not arrived yet. */
 interface PendingPasskey {
 	resolve(assertion: WebAuthnAssertion): void;
 	reject(reason?: unknown): void;
-}
-
-/** `.baileys_auth` + `personal` -> `.baileys_auth/session-personal` */
-export function sessionDirFor(
-	authDir: string | undefined,
-	clientName: string | undefined,
-): string {
-	return join(
-		authDir ?? DEFAULT_AUTH_DIR,
-		`session-${clientName ?? "default"}`,
-	);
 }
 
 /**
@@ -246,8 +274,12 @@ export class BaileysAdapter
 	implements NestWhatsAdapter<WASocket>, BaileysSocketHandle
 {
 	public readonly supportedEvents = SUPPORTED_EVENTS;
-	/** Where this client's credentials live; one folder per client. */
+	/** This client's folder in `authDir`: its session with the file store, the import source otherwise. */
 	public readonly sessionDir: string;
+	/** The key this client's credentials are stored under. */
+	public readonly sessionId: string;
+	private readonly authStore: BaileysAuthStore;
+	private auth?: BaileysAuthSession;
 	public readonly baileysLogger: BaileysLogger;
 	private readonly logger = new Logger(BaileysAdapter.name);
 	private readonly options: BaileysAdapterOptions;
@@ -265,6 +297,8 @@ export class BaileysAdapter
 	/** Presence is subscribed per connection, so these are re-sent on reconnect. */
 	private readonly presenceSubscriptions = new Set<string>();
 	private sock?: WASocket;
+	/** `sock` with Baileys' timeouts turned into `NestWhatsTimeoutError`. */
+	private portableSock?: WASocket;
 	private passkey?: PasskeyHandshake;
 	private pendingPasskey?: PendingPasskey;
 	private unbind: Array<() => void> = [];
@@ -283,7 +317,10 @@ export class BaileysAdapter
 	) {
 		super();
 		this.options = options;
-		this.sessionDir = sessionDirFor(options.authDir, clientName);
+		this.sessionId = clientName ?? "default";
+		this.sessionDir = sessionDirFor(options.authDir, this.sessionId);
+		this.authStore =
+			options.authStore ?? new MultiFileAuthStore({ dir: options.authDir });
 		this.baileysLogger =
 			options.logger ??
 			createNestBaileysLogger(
@@ -304,18 +341,25 @@ export class BaileysAdapter
 				: new GroupMetadataCache(options.groupCacheTtlMs);
 	}
 
+	/** The socket exactly as Baileys built it, errors included. */
 	public get raw(): WASocket {
-		return this.socket;
+		if (!this.sock) throw this.noSocket();
+		return this.sock;
 	}
 
-	/** {@link BaileysSocketHandle} — the live socket for the structures. */
+	/**
+	 * {@link BaileysSocketHandle} — the live socket for the structures, with
+	 * timeouts rejecting as `NestWhatsTimeoutError`.
+	 */
 	public get socket(): WASocket {
-		if (!this.sock) {
-			throw new Error(
-				`[NestWhats] Client "${this.clientName ?? "default"}" has no Baileys socket yet: call initialize() first`,
-			);
-		}
-		return this.sock;
+		if (!this.portableSock) throw this.noSocket();
+		return this.portableSock;
+	}
+
+	private noSocket(): Error {
+		return new Error(
+			`[NestWhats] Client "${this.clientName ?? "default"}" has no Baileys socket yet: call initialize() first`,
+		);
 	}
 
 	public get user(): Contact | undefined {
@@ -380,10 +424,13 @@ export class BaileysAdapter
 		// its listeners must go with it or every event would arrive twice.
 		await this.teardown();
 
-		const { state, saveCreds } = await useMultiFileAuthState(this.sessionDir);
+		const { state, saveCreds } = await this.openAuth();
+		void warnWithoutImageLibrary();
 		const version = await this.resolveVersion();
 		const {
 			authDir: _authDir,
+			authStore: _authStore,
+			importLegacySession: _importLegacySession,
 			phoneNumber: _phoneNumber,
 			printAuthData: _printAuthData,
 			deviceName,
@@ -410,8 +457,7 @@ export class BaileysAdapter
 		// is passed at all.
 		const sock = makeWASocket({
 			// Defaults first, so anything passed in wins over them.
-			getMessage: async (key) =>
-				key.id ? this.messages.content(key.id) : undefined,
+			getMessage: async (key) => this.messages.content(key),
 			cachedGroupMetadata: (jid) => this.cachedGroupMetadata(jid),
 			msgRetryCounterCache: this.retryCounters,
 			...socketConfig,
@@ -424,6 +470,7 @@ export class BaileysAdapter
 			},
 		});
 		this.sock = sock;
+		this.portableSock = withPortableErrors(sock);
 		this.pairingRequested = false;
 		this.passkey = new PasskeyHandshake(
 			sock,
@@ -440,7 +487,13 @@ export class BaileysAdapter
 		);
 		this.passkey.register();
 
-		this.bind(sock, "creds.update", () => void saveCreds());
+		this.bind(sock, "creds.update", () => {
+			saveCreds().catch((err: unknown) =>
+				this.logger.error(
+					`${this.label}Saving credentials failed: ${err instanceof Error ? err.message : String(err)}`,
+				),
+			);
+		});
 		this.bind(
 			sock,
 			"connection.update",
@@ -458,9 +511,13 @@ export class BaileysAdapter
 		this.bind(sock, "presence.update", (update) =>
 			this.onPresenceUpdate(update),
 		);
-		if (rejectCalls) {
-			this.bind(sock, "call", (calls) => void this.rejectIncoming(calls));
-		}
+		this.bind(sock, "call", (calls) => {
+			for (const call of calls) {
+				const update = toNestWhatsCall(call);
+				if (update) this.emit("callUpdate", update);
+			}
+			if (rejectCalls) void this.rejectIncoming(calls);
+		});
 
 		// A group whose membership or settings changed has a stale entry;
 		// dropping it costs one refetch, using it encrypts for the wrong people.
@@ -520,6 +577,31 @@ export class BaileysAdapter
 		this.unbind.push(() => sock.ev.off(event, listener));
 	}
 
+	private async openAuth(): Promise<BaileysAuthSession> {
+		const auth = await this.authStore.open(this.sessionId);
+		this.auth = auth;
+		if (
+			this.authStore instanceof MultiFileAuthStore ||
+			this.options.importLegacySession === false
+		) {
+			return auth;
+		}
+		const result = await importLegacySession(
+			this.sessionDir,
+			auth,
+			this.baileysLogger,
+		);
+		if (result.imported) {
+			const detail = result.verified
+				? "verified"
+				: `not verified: ${result.warnings?.join("; ")}`;
+			this.logger.log(
+				`${this.label}Imported the session in ${this.sessionDir} into the ${this.authStore.kind} store (${detail}); the folder can be deleted`,
+			);
+		}
+		return auth;
+	}
+
 	/** Detaches from the current socket and closes it; safe with no socket at all. */
 	private async teardown(): Promise<void> {
 		const sock = this.sock;
@@ -531,6 +613,14 @@ export class BaileysAdapter
 		for (const off of this.unbind) off();
 		this.unbind = [];
 		this.sock = undefined;
+		this.portableSock = undefined;
+		const auth = this.auth;
+		this.auth = undefined;
+		await this.endSocket(sock);
+		await auth?.close();
+	}
+
+	private async endSocket(sock: WASocket | undefined): Promise<void> {
 		if (!sock) return;
 		try {
 			// `end` on a socket that already closed returns at once.
@@ -885,12 +975,27 @@ export class BaileysAdapter
 	}
 
 	private async clearSession(): Promise<void> {
-		await rm(this.sessionDir, { recursive: true, force: true });
+		// Closed first: a creds.update arriving after the delete would write the
+		// revoked credentials back.
+		await this.teardown();
+		await this.authStore.remove(this.sessionId);
 		this.logger.log(`${this.label}Session credentials cleared`);
 	}
 
 	public async destroy(): Promise<void> {
 		await this.teardown();
+	}
+
+	/**
+	 * Closes the socket and keeps the session; `initialize()` reconnects with
+	 * it. The `Paused` reason is what keeps the core from reconnecting.
+	 */
+	public async pause(): Promise<void> {
+		await this.teardown();
+		this.emitConnection({
+			status: ClientStatus.Disconnected,
+			reason: { kind: DisconnectKind.Paused, message: "Paused" },
+		});
 	}
 
 	public async logout(): Promise<void> {
@@ -904,7 +1009,6 @@ export class BaileysAdapter
 				);
 			}
 		}
-		await this.teardown();
 		await this.clearSession();
 		// The chat list belonged to the account that just went away.
 		this.chatStore?.clear();
@@ -976,6 +1080,29 @@ export class BaileysAdapter
 			);
 		}
 		await this.socket.sendMessage(key.remoteJid, { delete: key });
+	}
+
+	/**
+	 * The phone-number id behind a LID, from the mappings this account has
+	 * stored — no network round trip. `undefined` while WhatsApp has not
+	 * shared the pair, which is normal for someone who keeps their number
+	 * private.
+	 */
+	public async getPhoneNumber(contactId: string): Promise<string | undefined> {
+		const jid = toNativeJid(contactId);
+		if (isPnUser(jid)) return toCanonicalJid(jidNormalizedUser(jid));
+		if (!isLidUser(jid)) return undefined;
+		const pn = await this.socket.signalRepository.lidMapping.getPNForLID(jid);
+		return pn ? toCanonicalJid(jidNormalizedUser(pn)) : undefined;
+	}
+
+	/** The LID behind a phone-number id, the other way around. */
+	public async getLid(contactId: string): Promise<string | undefined> {
+		const jid = toNativeJid(contactId);
+		if (isLidUser(jid)) return toCanonicalJid(jidNormalizedUser(jid));
+		if (!isPnUser(jid)) return undefined;
+		const lid = await this.socket.signalRepository.lidMapping.getLIDForPN(jid);
+		return lid ? toCanonicalJid(jidNormalizedUser(lid)) : undefined;
 	}
 
 	/**

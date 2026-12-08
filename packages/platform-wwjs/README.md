@@ -158,6 +158,8 @@ export class AppUpdate {
 }
 ```
 
+The portable `callUpdate` is emitted too, from `call`: whatsapp-web.js reports only the offer and never the group a call belongs to, so it arrives with status `Offer` and no `groupId`. `pause()` is supported — it closes the browser and keeps the session — and puppeteer's timeouts reject as `NestWhatsTimeoutError`. Media can be read as a stream with `message.downloadMediaStream()`, which pulls it from the page in chunks.
+
 Platform-specific events: `call`, `changeState`, `chatArchived`, `chatRemoved`, `code`, `contactChanged`, `groupAdminChanged`, `groupJoin`, `groupLeave`, `groupMembershipRequest`, `groupUpdate`, `loadingScreen`, `mediaUploaded`, `messageAck`, `messageCiphertext`, `messageEdit`, `messageReaction`, `messageRevokeEveryone`, `messageRevokeMe`, `remoteSessionSaved`, `unreadCount`, `voteUpdate`.
 
 ## ✉️ Messaging

@@ -30,11 +30,11 @@ export interface BaileysFactoryOptions extends BaileysAdapterOptions {
  * })
  * ```
  *
- * Every client gets its own session folder, `session-<name>` under `authDir`.
- * Nothing in the shared configuration is an object that could carry state
- * from one client to the next — the credentials are loaded from that folder
- * inside each adapter's own `initialize()` — so merging the client's options
- * over the factory's is all `create` has to do to keep them apart.
+ * Every client gets its own session, keyed by its name. The one shared object
+ * that holds state, `authStore`, scopes everything by that key, and each
+ * adapter opens its session in its own `initialize()` — so merging the
+ * client's options over the factory's is all `create` has to do to keep them
+ * apart.
  */
 export class BaileysAdapterFactory
 	implements NestWhatsAdapterFactory<BaileysAdapter, BaileysAdapterOptions>

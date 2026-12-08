@@ -16,6 +16,8 @@ export enum DisconnectKind {
 	ConnectionLost = "connection_lost",
 	/** Another session took over. */
 	Conflict = "conflict",
+	/** The application paused the client; it stays down until resumed. */
+	Paused = "paused",
 	Unknown = "unknown",
 }
 

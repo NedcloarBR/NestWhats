@@ -972,8 +972,12 @@ export function getDashboardHtml(
       return !!opts?.pairWithPhoneNumber?.phoneNumber;
     }
 
-    function buildActionsHTML(status, name, isVirtual) {
+    function buildActionsHTML(status, name, isVirtual, capabilities) {
       const n = name.replace(/"/g, '&quot;');
+      const canPause = (capabilities || []).includes('pause');
+      const pause = canPause && (status === 'ready' || status === 'authenticated')
+        ? \`<button class="action-btn action-btn-restart" data-action="pause" data-client="\${n}">⏸ Pause</button>\`
+        : '';
       const forceLabel = usesPairingCode(name) ? '⟳ New code' : '⟳ Force QR';
       if (isVirtual) {
         const remove = \`<button class="action-btn action-btn-remove" data-action="destroy-virtual-client" data-client="\${n}">✕ Remove</button>\`;
@@ -983,7 +987,7 @@ export function getDashboardHtml(
         const forceQr = \`<button class="action-btn action-btn-qr" data-action="force-qr" data-client="\${n}">\${forceLabel}</button>\`;
         const logout  = \`<button class="action-btn action-btn-logout" data-action="logout" data-client="\${n}">⏏ Logout</button>\`;
         const btns = (status === 'ready' || status === 'authenticated')
-          ? restart + forceQr + logout + edit + remove
+          ? pause + restart + forceQr + logout + edit + remove
           : restart + edit + remove;
         return \`<div class="card-actions">\${btns}</div>\`;
       }
@@ -992,12 +996,12 @@ export function getDashboardHtml(
       const forceQr = \`<button class="action-btn action-btn-qr"      data-action="force-qr" data-client="\${n}">\${forceLabel}</button>\`;
       const logout  = \`<button class="action-btn action-btn-logout"   data-action="logout"   data-client="\${n}">⏏ Logout</button>\`;
       const btns = (status === 'ready' || status === 'authenticated')
-        ? restart + forceQr + logout
+        ? pause + restart + forceQr + logout
         : restart;
       return \`<div class="card-actions">\${btns}</div>\`;
     }
 
-    const ACTION_LABELS = { restart: 'Restarting', 'force-qr': 'Forcing new QR', logout: 'Logging out', 'passkey-cancel': 'Cancelling passkey for' };
+    const ACTION_LABELS = { pause: 'Pausing', restart: 'Restarting', 'force-qr': 'Forcing new QR', logout: 'Logging out', 'passkey-cancel': 'Cancelling passkey for' };
 
     let addClientCardEl = null;
 
@@ -1512,7 +1516,7 @@ export function getDashboardHtml(
           \${buildCapsHTML(c.capabilities)}
           \${buildWebhookHTML(c.name, c.webhookAvailableHandlers, c.webhookBoundHandlers)}
           \${c.passkeyChallenge ? buildPasskeyHTML(c.name) : c.qr ? buildQrHTML(c.qr) : (c.pairingCode ? buildPairingHTML(c.pairingCode) : '')}
-          \${buildActionsHTML(c.status, c.name, c.virtual)}
+          \${buildActionsHTML(c.status, c.name, c.virtual, c.capabilities)}
         </div>
       \`;
     }
@@ -1545,7 +1549,7 @@ export function getDashboardHtml(
       if (statusChanged || virtualChanged) {
         const existing = el.querySelector('.card-actions');
         if (existing) existing.remove();
-        const newActions = buildActionsHTML(c.status, c.name, c.virtual);
+        const newActions = buildActionsHTML(c.status, c.name, c.virtual, c.capabilities);
         if (newActions) el.insertAdjacentHTML('beforeend', newActions);
       }
 

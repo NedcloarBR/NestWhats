@@ -15,6 +15,23 @@ export class NestWhatsError extends Error {
 }
 
 /**
+ * The platform did not answer in time.
+ *
+ * Adapters translate their library's own timeout into this, so retrying is a
+ * decision portable code can make: an operation that timed out may still have
+ * reached WhatsApp, so retry only what is safe to repeat.
+ */
+export class NestWhatsTimeoutError extends NestWhatsError {
+	public constructor(
+		message: string,
+		/** The platform's own error, for logs. */
+		public readonly cause?: unknown,
+	) {
+		super(message);
+	}
+}
+
+/**
  * A capability was used on a platform that does not have it.
  *
  * The fields are the point: portable code branches on `capability` instead of

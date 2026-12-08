@@ -474,6 +474,8 @@ export class DashboardService implements OnModuleInit, OnApplicationShutdown {
 				);
 				this.passkeyChallenges.delete(name);
 				this.broadcastSse();
+			} else if (action === "pause") {
+				await entry.adapter.pause?.();
 			} else if (action === "logout") {
 				await entry.adapter.logout?.();
 			} else if (action === "restart") {

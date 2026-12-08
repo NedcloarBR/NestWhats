@@ -287,6 +287,19 @@ export class NestWhatsClient<TOptions = Record<string, unknown>> {
 		)(contactId);
 	}
 
+	/**
+	 * Closes the connection on purpose and keeps the session; requires
+	 * `Pause`. The core does not reconnect a paused client — `resume` does.
+	 */
+	public async pause(): Promise<void> {
+		await this.require(AdapterCapability.Pause, "pause")();
+	}
+
+	/** Reconnects a paused client with the session it already has. */
+	public async resume(): Promise<void> {
+		await this.adapter.initialize();
+	}
+
 	/** The platform's own client object, untouched. */
 	public get raw(): unknown {
 		return this.adapter.raw;

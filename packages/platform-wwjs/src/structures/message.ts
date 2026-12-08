@@ -1,5 +1,6 @@
 import {
 	type NestWhatsMedia,
+	type NestWhatsMediaStream,
 	type NestWhatsMessage,
 	type NestWhatsMessageContent,
 	NestWhatsMessageType,
@@ -87,6 +88,21 @@ export class WWebJsMessage implements NestWhatsMessage<Message> {
 		// undefined rather than throwing.
 		const media = await this.raw.downloadMedia().catch(() => undefined);
 		return media ? toNestWhatsMedia(media) : undefined;
+	}
+
+	/** Read from the browser in chunks, so the file is never whole in memory. */
+	public async downloadMediaStream(): Promise<
+		NestWhatsMediaStream | undefined
+	> {
+		if (!this.raw.hasMedia) return undefined;
+		const media = await this.raw.downloadMediaStream().catch(() => undefined);
+		if (!media) return undefined;
+		return {
+			stream: media.stream,
+			mimetype: media.mimetype,
+			filename: media.filename ?? undefined,
+			size: media.filesize ?? undefined,
+		};
 	}
 
 	public async react(emoji: string): Promise<void> {

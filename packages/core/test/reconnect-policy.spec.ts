@@ -16,6 +16,8 @@ describe("giving up", () => {
 	it.each([
 		[DisconnectKind.LoggedOut, /logged out/],
 		[DisconnectKind.AuthFailure, /rejected/],
+		// The application asked for it; only `resume` brings the client back.
+		[DisconnectKind.Paused, /paused/],
 	])("refuses to retry after %s", (kind, message) => {
 		const decision = noJitter().next({ kind });
 		expect(decision.retry).toBe(false);

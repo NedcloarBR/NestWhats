@@ -49,9 +49,19 @@ export class MessageCache {
 		return this.byId.get(id)?.key;
 	}
 
-	/** The content Baileys needs to re-encrypt a message that failed to decrypt. */
-	public content(id: string): proto.IMessage | undefined {
-		return this.byId.get(id)?.message ?? undefined;
+	/**
+	 * The content Baileys asks for through `getMessage`. The side has to match:
+	 * a retry receipt asks with `fromMe: true`, and answering it with a message
+	 * this account received would re-send that message as its own
+	 * (GHSA-mchp-4q3r-rw7m).
+	 */
+	public content(key: WAMessageKey): proto.IMessage | undefined {
+		if (!key.id) return undefined;
+		const stored = this.byId.get(key.id);
+		if (!stored || Boolean(stored.key.fromMe) !== Boolean(key.fromMe)) {
+			return undefined;
+		}
+		return stored.message ?? undefined;
 	}
 
 	/** The last message seen in a chat, whoever sent it. */

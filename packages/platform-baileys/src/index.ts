@@ -1,4 +1,5 @@
 export * from "./adapter.js";
+export * from "./auth/index.js";
 export * from "./chat-store.js";
 export * from "./group-metadata-cache.js";
 export * from "./message-cache.js";

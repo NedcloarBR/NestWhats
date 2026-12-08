@@ -1,6 +1,7 @@
 import type {
 	ConnectionUpdate,
 	DisconnectReason,
+	NestWhatsCall,
 	NestWhatsMessageStatusUpdate,
 	NestWhatsPresenceUpdate,
 } from "../adapter/index.js";
@@ -49,6 +50,11 @@ export interface NestWhatsBaseEvents {
 	 * `AdapterCapability.SubscribePresence` at all.
 	 */
 	presenceUpdate: [update: NestWhatsPresenceUpdate];
+	/**
+	 * A call came in or changed — offered, missed, rejected, ended. Fires per
+	 * update, so the same `id` arrives more than once.
+	 */
+	callUpdate: [call: NestWhatsCall];
 }
 
 /**

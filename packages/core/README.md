@@ -175,10 +175,22 @@ Base events, available on every adapter:
 | `authenticated` | — | derived |
 | `ready` | — | derived |
 | `disconnected` | `DisconnectReason` | derived |
+| `callUpdate` | `NestWhatsCall` | adapter |
 
 The adapter emits only the first two; the core derives the rest from `connectionUpdate` (see [Writing an adapter](#-writing-an-adapter)). `messageUpsert` carries every message the platform surfaces, sent or received — filter with `message.fromMe`, or set `ignoreSelf` to drop your own before commands run.
 
 Platform packages add their own events via module augmentation — after importing the platform package, platform-specific events are available in `@On`/`ContextOf` with full typing. Each ships a typed decorator for its own set too: `WWebJsOn` and `BaileysOn`. See the platform package README for the list.
+
+`callUpdate` is the portable call event: offered, missed (`Timeout`), rejected, ended, with `isGroup`, `isVideo` and, on Baileys, `groupId` and the caller's phone number when they are addressed by a LID. whatsapp-web.js reports only the offer.
+
+```typescript
+@On('callUpdate')
+public async onCall(@Context() [client, call]: ContextOf<'callUpdate'>) {
+  if (call.status === NestWhatsCallStatus.Timeout && !call.isGroup) {
+    await client.sendMessage(call.from, 'Sorry I missed your call — what do you need?');
+  }
+}
+```
 
 One name is deliberately left out of the global augmentation: `call`. Both platforms emit an event by that name with a different payload, and two augmentations disagreeing on one property is a compile error in an application that installs both, so `@BaileysOn('call')` types it and `@On('call')` does not.
 
@@ -662,6 +674,11 @@ try {
 It extends `NestWhatsError`, which every error the library raises itself does —
 catching that separates "NestWhats refused" from "the platform failed".
 
+When WhatsApp does not answer in time, the adapters reject with
+`NestWhatsTimeoutError` instead of their library's own error — Baileys' `Boom`
+408, puppeteer's `TimeoutError` — keeping the original on `cause`. A timed-out
+send may still have reached WhatsApp, so retry only what is safe to repeat.
+
 ### Refusing before the handler runs
 
 Better than catching is not starting. `RequiresCapability` skips a handler on a
@@ -742,6 +759,36 @@ await message.forward?.(otherChatId);
 ```
 
 Editing replaces text and captions only — media cannot be swapped.
+
+### Large media
+
+`downloadMedia` holds the whole file in memory. For video and documents,
+`downloadMediaStream` hands over a `Readable` instead:
+
+```typescript
+const media = await message.downloadMediaStream?.();
+if (media) {
+  await pipeline(media.stream, createWriteStream(`/tmp/${media.filename ?? message.id}`));
+}
+```
+
+Keep nothing until the stream ends without an `error`: Baileys checks the
+file's integrity only after the last byte.
+
+### Pausing a client
+
+`pause` closes the connection and keeps the session; the core does not
+reconnect a paused client, and `resume` brings it back without a new QR.
+
+```typescript
+if (client.supports(AdapterCapability.Pause)) {
+  await client.pause();     // disconnected fires with DisconnectKind.Paused
+  // …
+  await client.resume();
+}
+```
+
+The dashboard shows a Pause button for clients that support it.
 
 ### Presence and "last seen"
 

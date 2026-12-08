@@ -5,10 +5,22 @@ import type {
 	WAMessage,
 	WASocket,
 } from "@whiskeysockets/baileys";
-import { type MessagingOptions, NestWhatsMessagingService } from "nestwhats";
+import {
+	type MessagingOptions,
+	type NestWhatsMedia,
+	NestWhatsMessagingService,
+} from "nestwhats";
 import type { BaileysAdapter } from "../adapter.js";
 import type { WebAuthnAssertion } from "../passkey/index.js";
-import { toNativeJid } from "../structures/index.js";
+import {
+	type BaileysMessage,
+	type ImagePoll,
+	sendAlbum,
+	sendAndWrap,
+	sendHdMedia,
+	sendImagePoll,
+	toNativeJid,
+} from "../structures/index.js";
 
 /**
  * Options for {@link BaileysMessagingService.sendRaw}: the client to send
@@ -23,8 +35,9 @@ export interface RawSendOptions extends MessagingOptions {
  *
  * Sending media, presence, read receipts, revokes and the social operations
  * are portable and live on `NestWhatsMessagingService`, which this extends —
- * use those unless you need something Baileys alone offers, such as polls,
- * events, albums, location or a contact card. It is also where a passkey
+ * use those unless you need something Baileys alone offers: HD media, albums,
+ * image polls, asking for or sharing a phone number, LID lookups, or anything
+ * else through `sendRaw`. It is also where a passkey
  * challenge is answered by client name, which is what an HTTP endpoint has.
  */
 @Injectable()
@@ -82,5 +95,89 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			);
 		}
 		return sent;
+	}
+
+	/** Sends `media` with `hd` as its full-resolution copy. See {@link sendHdMedia}. */
+	public sendHdMedia(
+		chatId: string,
+		media: NestWhatsMedia,
+		hd: NestWhatsMedia,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendHdMedia(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			media,
+			hd,
+		);
+	}
+
+	/** Groups images and videos as one album; the album message comes first. */
+	public sendAlbum(
+		chatId: string,
+		items: NestWhatsMedia[],
+		options?: MessagingOptions,
+	): Promise<BaileysMessage[]> {
+		return sendAlbum(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			items,
+		);
+	}
+
+	/** A poll whose options are pictures. Votes arrive as `pollVote`. */
+	public sendImagePoll(
+		chatId: string,
+		poll: ImagePoll,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendImagePoll(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			poll,
+		);
+	}
+
+	/**
+	 * Asks the contact to share their phone number — for business accounts
+	 * talking to someone known only by a LID.
+	 */
+	public requestPhoneNumber(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendAndWrap(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			{ requestPhoneNumber: true },
+		);
+	}
+
+	/** Shares this account's phone number with the contact. */
+	public sharePhoneNumber(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendAndWrap(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			{ sharePhoneNumber: true },
+		);
+	}
+
+	/** The phone-number id behind a LID, from stored mappings only. */
+	public getPhoneNumber(
+		contactId: string,
+		options?: MessagingOptions,
+	): Promise<string | undefined> {
+		return this.getBaileysAdapter(options?.client).getPhoneNumber(contactId);
+	}
+
+	/** The LID behind a phone-number id, from stored mappings only. */
+	public getLid(
+		contactId: string,
+		options?: MessagingOptions,
+	): Promise<string | undefined> {
+		return this.getBaileysAdapter(options?.client).getLid(contactId);
 	}
 }
