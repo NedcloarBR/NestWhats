@@ -47,10 +47,11 @@ jobs:
           ref: master
           fetch-depth: 0
 
-      # Nothing goes out that CI has not passed. CI skips commits that only
-      # touch .github/**, so the run checked is the latest one on master, and
-      # everything after it must be such a commit. A run still in progress —
-      # the release started right after a merge — is waited for.
+      # Nothing goes out that CI has not passed. CI never runs on some commits
+      # (workflow-only changes, this workflow's own release commits), so the
+      # run checked is the latest one on master, and every commit after it
+      # must be one of those: see scripts/untested-commits.sh. A run still in
+      # progress — the release started right after a merge — is waited for.
       - name: Require a green CI run for this commit
         timeout-minutes: 30
         env:
@@ -63,9 +64,9 @@ jobs:
             echo "::error::No CI run on master covers $head. Let CI run on master first."
             exit 1
           fi
-          untested="$(git diff --name-only "$tested" "$head" | grep -v '^\.github/' || true)"
+          untested="$(scripts/untested-commits.sh "$tested" "$head")"
           if [ -n "$untested" ]; then
-            echo "::error::CI has not run on $head yet; these changed since $tested:"
+            echo "::error::CI has not run on these commits since $tested; let it run on master first:"
             echo "$untested"
             exit 1
           fi
@@ -78,7 +79,7 @@ jobs:
             echo "::error::CI run $id for $tested ended '$conclusion'. Fix it, then run the release again."
             exit 1
           fi
-          echo "CI run $id for $tested passed; $head differs from it only in .github/"
+          echo "CI run $id for $tested passed and covers $head"
 
       # Node 22, like CI: the dev dependencies' native modules ship binaries
       # for it. Trusted publishing needs npm 11.5.1+, installed in the next step.
