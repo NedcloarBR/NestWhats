@@ -83,16 +83,17 @@ function groupName(group) {
 	return group.replace(/<!--.*?-->/g, "").trim();
 }
 
-function bumpFor(commits) {
+/** What one commit asks for: `major`, `minor`, `patch`, or nothing. */
+function levelOf(commit) {
+	if (commit.breaking) return "major";
+	const group = groupName(commit.group);
+	if (group === "Features") return "minor";
+	return RELEASING_GROUPS.has(group) ? "patch" : undefined;
+}
+
+function highest(levels) {
 	let bump;
-	for (const commit of commits) {
-		const level = commit.breaking
-			? "major"
-			: groupName(commit.group) === "Features"
-				? "minor"
-				: RELEASING_GROUPS.has(groupName(commit.group))
-					? "patch"
-					: undefined;
+	for (const level of levels) {
 		if (level && BUMP_ORDER.indexOf(level) > BUMP_ORDER.indexOf(bump ?? "")) {
 			bump = level;
 		}
@@ -124,15 +125,21 @@ function plan(dir) {
 		"--tag-pattern",
 		`^${escapeRegExp(tagPrefix)}[0-9]`,
 	]);
-	const commits = JSON.parse(context).flatMap((release) => release.commits);
-	const bump = bumpFor(commits);
+	const commits = JSON.parse(context)
+		.flatMap((release) => release.commits)
+		.map((commit) => ({
+			id: commit.id.slice(0, 7),
+			header: commit.raw_message.split("\n")[0],
+			level: levelOf(commit),
+		}));
+	const bump = highest(commits.map((commit) => commit.level));
 	return {
 		dir,
 		name: manifest.name,
 		current: manifest.version,
 		bump,
 		next: bump ? increment(manifest.version, bump) : undefined,
-		commits: commits.length,
+		commits,
 	};
 }
 
@@ -177,28 +184,74 @@ function unmetPeers(releases) {
 	return problems;
 }
 
-const releases = [];
-for (const dir of selected) {
-	const release = plan(dir);
-	if (!release.next) {
-		console.log(
-			`${release.name}: nothing to release (${release.commits} commit(s) since the last tag)`,
-		);
-		continue;
+function summarize(markdown) {
+	if (process.env.GITHUB_STEP_SUMMARY) {
+		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
 	}
-	console.log(
-		`${release.name}: ${release.current} -> ${release.next} (${release.bump})`,
-	);
-	releases.push(release);
 }
+
+/** One annotation per package: shown on the run's page without opening a log. */
+function annotate(text) {
+	if (process.env.GITHUB_ACTIONS)
+		console.log(`::notice title=Release plan::${text}`);
+}
+
+function planMarkdown(plans, mode) {
+	const rows = plans.map((plan) =>
+		plan.next
+			? `| \`${plan.name}\` | ${plan.current} | **${plan.next}** | ${plan.bump} |`
+			: `| \`${plan.name}\` | ${plan.current} | — | nothing to release |`,
+	);
+	const details = plans
+		.filter((plan) => plan.commits.length)
+		.map((plan) => {
+			const lines = plan.commits.map(
+				(commit) =>
+					`- \`${commit.id}\` ${commit.header}${commit.level ? ` — **${commit.level}**` : ""}`,
+			);
+			return `<details><summary><code>${plan.name}</code>: ${plan.commits.length} commit(s)</summary>\n\n${lines.join("\n")}\n\n</details>`;
+		});
+	return [
+		`## Release plan — ${mode}`,
+		"",
+		"| Package | Now | Next | Bump |",
+		"|---|---|---|---|",
+		...rows,
+		"",
+		...details,
+	].join("\n");
+}
+
+const mode = !publish
+	? "plan only"
+	: dryRun
+		? "dry run, nothing is published"
+		: "publishing";
+const plans = selected.map(plan);
+const releases = plans.filter((plan) => plan.next);
+
+console.log(`\nRelease plan (${mode})\n`);
+for (const plan of plans) {
+	const line = plan.next
+		? `${plan.name}: ${plan.current} -> ${plan.next} (${plan.bump})`
+		: `${plan.name}: nothing to release`;
+	console.log(`  ${line}`);
+	for (const commit of plan.commits.filter((c) => c.level)) {
+		console.log(`      ${commit.id} ${commit.header} [${commit.level}]`);
+	}
+	if (plan.next) annotate(line);
+}
+console.log("");
+summarize(planMarkdown(plans, mode));
 
 const problems = unmetPeers(releases);
 if (problems.length) {
 	for (const problem of problems) console.error(problem);
+	summarize(`### Refused\n\n${problems.map((p) => `- ${p}`).join("\n")}`);
 	process.exit(1);
 }
 
-const summary = [];
+const done = [];
 for (const release of publish ? releases : []) {
 	const args = ["release-it", release.next, "--ci", "--npm.skipChecks"];
 	if (dryRun) args.push("--dry-run");
@@ -206,19 +259,11 @@ for (const release of publish ? releases : []) {
 	// Even in dry-run, release-it really runs `npm version`, which rewrites
 	// package.json; left there, it fails the next package's clean-tree check.
 	if (dryRun) run("git", ["checkout", "HEAD", "--", release.dir]);
-	summary.push(
-		`| \`${release.name}\` | ${release.current} | ${release.next} | ${release.bump} |`,
-	);
+	done.push(`- \`${release.name}\` ${release.next}`);
 }
 
-if (process.env.GITHUB_STEP_SUMMARY) {
-	const body = summary.length
-		? ["| Package | From | To | Bump |", "|---|---|---|---|", ...summary].join(
-				"\n",
-			)
-		: "Nothing to release.";
-	appendFileSync(
-		process.env.GITHUB_STEP_SUMMARY,
-		`## Release${dryRun || !publish ? " (dry run)" : ""}\n\n${body}\n`,
+if (publish && done.length) {
+	summarize(
+		`### ${dryRun ? "Dry run finished — nothing was published" : "Published"}\n\n${done.join("\n")}`,
 	);
 }
