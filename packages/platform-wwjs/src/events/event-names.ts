@@ -23,11 +23,13 @@ export const NATIVE_TO_NESTWHATS: ReadonlyMap<string, string> = new Map(
 /**
  * The NestWhats contract plus every native event, in NestWhats spelling.
  *
- * `messageStatus` is listed explicitly: it is a portable event this adapter
- * derives from the native `message_ack`, so it is not in either source.
+ * `messageStatus` and `callUpdate` are listed explicitly: they are portable
+ * events this adapter derives from the native `message_ack` and `call`, so
+ * they are in neither source.
  */
 export const SUPPORTED_EVENTS: ReadonlySet<string> = new Set<string>([
 	...NESTWHATS_ADAPTER_EVENTS,
 	"messageStatus",
+	"callUpdate",
 	...NATIVE_TO_NESTWHATS.values(),
 ]);

@@ -6,18 +6,26 @@ import {
 	DisconnectKind,
 	type NestWhatsAdapter,
 	type NestWhatsAdapterInfo,
+	type NestWhatsCall,
+	NestWhatsCallStatus,
 	type NestWhatsMedia,
 	type NestWhatsMessageStatusUpdate,
+	NestWhatsTimeoutError,
 	PresenceState,
 } from "nestwhats";
 import { toString as QRCodeString } from "qrcode";
-import type { ClientOptions, Client as ClientType } from "whatsapp-web.js";
+import type {
+	Call,
+	ClientOptions,
+	Client as ClientType,
+} from "whatsapp-web.js";
 import {
 	NATIVE_TO_NESTWHATS,
 	SUPPORTED_EVENTS,
 	toDisconnectReason,
 	toMessageStatus,
 } from "./events/index.js";
+import { withPortableErrors } from "./portable-errors.js";
 import { Client, Events, NativeMessage } from "./runtime.js";
 import {
 	toCanonicalJid,
@@ -98,6 +106,9 @@ export class WhatsAppWebJsAdapter
 	// session and supports everything it implements, so the methods below are
 	// the whole answer.
 	private readonly logger = new Logger(WhatsAppWebJsAdapter.name);
+	/** The client exactly as whatsapp-web.js built it; what `raw` returns. */
+	private readonly native: ClientType;
+	/** `native` with puppeteer's timeouts turned into `NestWhatsTimeoutError`. */
 	private readonly client: ClientType;
 	private readonly printAuthData: boolean;
 	private readonly authTimeoutMs: number;
@@ -116,11 +127,12 @@ export class WhatsAppWebJsAdapter
 		const { printAuthData = true, ...clientOptions } = options;
 		this.printAuthData = printAuthData;
 		this.authTimeoutMs = clientOptions.authTimeoutMs || DEFAULT_AUTH_TIMEOUT_MS;
-		this.client = new Client({
+		this.native = new Client({
 			...clientOptions,
 			authTimeoutMs: this.authTimeoutMs,
 			puppeteer: withNestManagedSignals(clientOptions.puppeteer),
 		});
+		this.client = withPortableErrors(this.native);
 		this.bindClientEvents();
 	}
 
@@ -177,6 +189,20 @@ export class WhatsAppWebJsAdapter
 			}),
 		);
 
+		// The portable call event. whatsapp-web.js only reports the offer, and
+		// never the group a group call belongs to.
+		this.client.on(Events.INCOMING_CALL, (call: Call) => {
+			if (!call.from) return;
+			this.emit("callUpdate", {
+				id: call.id,
+				status: NestWhatsCallStatus.Offer,
+				from: toCanonicalJid(call.from),
+				isGroup: call.isGroup,
+				isVideo: call.isVideo,
+				timestamp: call.timestamp * 1000,
+			} satisfies NestWhatsCall);
+		});
+
 		// The portable message event; `message_create` also reaches handlers
 		// under its own name through the generic forward below.
 		this.client.on(Events.MESSAGE_CREATE, (message) =>
@@ -222,7 +248,7 @@ export class WhatsAppWebJsAdapter
 			// about what to do; say what actually happened.
 			if (String(err) === "auth timeout") {
 				const seconds = Math.round(this.authTimeoutMs / 1000);
-				throw new Error(
+				throw new NestWhatsTimeoutError(
 					`WhatsApp Web did not finish loading within ${seconds}s. Starting several clients at once makes this more likely — raise it with the authTimeoutMs option, or start fewer clients in parallel.`,
 				);
 			}
@@ -232,6 +258,18 @@ export class WhatsAppWebJsAdapter
 
 	public async destroy(): Promise<void> {
 		await this.client.destroy();
+	}
+
+	/**
+	 * Closes the browser and keeps the session; `initialize()` reopens it. The
+	 * `Paused` reason is what keeps the core from reconnecting.
+	 */
+	public async pause(): Promise<void> {
+		await this.client.destroy();
+		this.emitConnection({
+			status: ClientStatus.Disconnected,
+			reason: { kind: DisconnectKind.Paused, message: "Paused" },
+		});
 	}
 
 	public async logout(): Promise<void> {
@@ -352,6 +390,6 @@ export class WhatsAppWebJsAdapter
 	}
 
 	public get raw(): ClientType {
-		return this.client;
+		return this.native;
 	}
 }
