@@ -53,7 +53,9 @@ You can help contribute by:
 
 ### 6. How releases happen
 
-Releases are automatic. Once CI passes on `master`, the [Release workflow](workflows/release.yml) releases every package with releasable commits since its last tag, deciding the version from the commit messages:
+Releases are started by hand: **Actions → Release → Run workflow**, from `master`. Choose `all` or a list of packages (`core,platform-baileys`), and leave *dry run* on to see the plan first. The run refuses to start unless CI passed for the commit at the tip of `master`.
+
+The version of each package still comes from its commits since its last tag:
 
 | Commit | Release |
 |---|---|
@@ -62,5 +64,6 @@ Releases are automatic. Once CI passes on `master`, the [Release workflow](workf
 | `fix:`, `perf:`, or a security fix | patch |
 | anything else (`docs`, `refactor`, `test`, `chore`, …) | none on its own; it goes into the next changelog |
 
-So the commit type is the release decision, and a package is released only when the commit touches files inside it — a `fix` that changes two packages releases both. To see what the next run would do, run `node scripts/release.mjs` — without flags it only prints the plan. The workflow can also be started by hand from the Actions tab, as a dry run by default.
+A package counts as changed when a commit touches files inside it — a `fix` that changes two packages makes both releasable. A package is refused if it needs a sibling version that is not published yet (say, a platform requiring `nestwhats ^4.1.0` while the core is still 4.0.2): release both in the same run.
 
+To see the plan locally, run `node scripts/release.mjs` (optionally `--packages core,platform-baileys`); without `--publish` it touches nothing.
