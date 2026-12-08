@@ -17,6 +17,7 @@ import {
 } from "@whiskeysockets/baileys";
 import {
 	type NestWhatsMedia,
+	type NestWhatsMediaStream,
 	type NestWhatsMessage,
 	type NestWhatsMessageContent,
 	NestWhatsMessageType,
@@ -24,7 +25,13 @@ import {
 import { BaileysChat } from "./chat.js";
 import { BaileysContact } from "./contact.js";
 import { toCanonicalJid, toNativeJid } from "./jid.js";
-import { findMediaContent, toNestWhatsMedia, toSendContent } from "./media.js";
+import {
+	findMediaContent,
+	mediaMetadata,
+	mediaSize,
+	toNestWhatsMedia,
+	toSendContent,
+} from "./media.js";
 import { MESSAGE_TYPE_MAP } from "./message-type.map.js";
 import type { BaileysSocketHandle } from "./socket-handle.js";
 import { toMillis } from "./timestamp.js";
@@ -197,6 +204,29 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 			},
 		).catch(() => undefined);
 		return data ? toNestWhatsMedia(data, media.content) : undefined;
+	}
+
+	/**
+	 * Baileys checks the media MAC only once the last byte is in, and reports
+	 * a mismatch as an `error` on the stream: keep nothing until it ends.
+	 */
+	public async downloadMediaStream(): Promise<
+		NestWhatsMediaStream | undefined
+	> {
+		const media = findMediaContent(this.raw.message);
+		if (!media) return undefined;
+		const stream = await downloadMediaMessage(
+			this.raw,
+			"stream",
+			{},
+			{
+				logger: this.handle.baileysLogger,
+				reuploadRequest: this.handle.socket.updateMediaMessage,
+			},
+		).catch(() => undefined);
+		if (!stream) return undefined;
+		const { mimetype, filename } = mediaMetadata(media.content);
+		return { stream, mimetype, filename, size: mediaSize(media.content) };
 	}
 
 	/** Stars the message for this account, or unstars it. */

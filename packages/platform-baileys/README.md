@@ -104,7 +104,7 @@ if (community?.createLinkedGroup) {
 }
 ```
 
-A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
+A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `post(content, { subscriberOnly })`, `editPost(post, text)`, `deletePost(post)`, `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
 
 ```typescript
 const channel = await client.getNewsletter('0029VaAbCdEfGhIjKlMnOp');  // invite code
@@ -191,7 +191,9 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `authDir` | `string` | `.baileys_auth` | Where credentials live. Each client keeps its own `session-<name>` folder inside it. |
+| `authStore` | `BaileysAuthStore` | files in `authDir` | Where credentials live. See [Where credentials live](#where-credentials-live). |
+| `authDir` | `string` | `.baileys_auth` | The default file store's folder: each client keeps a `session-<name>` folder inside it. With another `authStore`, where existing sessions are imported from. |
+| `importLegacySession` | `boolean` | `true` | With another `authStore`, copy a client's `session-<name>` folder into it the first time it starts unpaired. |
 | `phoneNumber` | `string` | — | Link by pairing code instead of QR: the number to link, with country code, punctuation ignored. |
 | `printAuthData` | `boolean` | `true` | Prints the QR code — or the pairing code — in the terminal, prefixed with the client name. |
 | `deviceName` | `string` | `Ubuntu` | What the phone shows under *Linked devices* as the device. |
@@ -209,7 +211,81 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 
 `auth` and `browser` are the adapter's to build and cannot be passed. `BaileysAdapterFactory` takes all of the above plus `id`, which names the factory (default `baileys`); give a second factory its own id to register the same platform twice with different configuration.
 
-Credentials are never shared: every client's adapter loads `useMultiFileAuthState` from its own `session-<name>` folder inside `authDir`, in its own `initialize()`. Nothing in the shared configuration is an object that could carry state from one client to the next.
+Credentials are never shared: every client's adapter opens its own session, keyed by the client's name, in its own `initialize()`. The one shared object that holds state, `authStore`, scopes everything by that key.
+
+### Where credentials live
+
+By default each client keeps its credentials in a `session-<name>` folder inside `authDir`, through Baileys' `useMultiFileAuthState`. Baileys no longer recommends it outside development — it is not safe across processes, and a crash mid-write leaves a corrupt file (`AuthFileCorruptError`) that stops the session from loading — so the adapter logs a warning at startup while it is in use. Pick a store with `authStore`:
+
+| Store | For |
+|---|---|
+| `SqliteAuthStore({ dir })` | Baileys' own `useSqliteAuthState`, one `session-<name>.sqlite` per client. Atomic and safe across processes. Needs `better-sqlite3`. |
+| `createAuthStore({ … })` | The database the application already uses, through its own ORM or client. |
+| `MemoryAuthStore()` | Tests and throwaway clients: nothing survives a restart. |
+| `MultiFileAuthStore({ dir })` | The default. Development only. |
+
+Switching costs no re-pairing: the first time a client starts unpaired in the new store, its `session-<name>` folder in `authDir` is copied in (`importLegacySession: false` turns this off). The folder is only read, and the log says when it can be deleted.
+
+For your own database, implement the seven methods of `AuthRecordBackend` for one session and hand them to `createAuthStore`. Values arrive already serialized as strings — Buffers and protobufs included — so the backend only stores and returns them; the one requirement is that `write` applies a batch whole or not at all. With `forRootAsync`, whatever the backend needs is injected:
+
+```typescript
+import { type AuthRecordBackend, BaileysAdapterFactory, createAuthStore } from '@nestwhats/platform-baileys';
+
+// One table: session_id, type, id, value — primary key (session_id, type, id).
+// Credentials go in the same table under type '__creds__'.
+function prismaBackend(prisma: PrismaService, sessionId: string): AuthRecordBackend {
+  const rows = prisma.baileysAuth;
+  const where = (type: string, id: string) => ({ sessionId_type_id: { sessionId, type, id } });
+  return {
+    readCreds: async () => (await rows.findUnique({ where: where('__creds__', '') }))?.value,
+    writeCreds: async (value) => {
+      await rows.upsert({ where: where('__creds__', ''), create: { sessionId, type: '__creds__', id: '', value }, update: { value } });
+    },
+    read: async (type, ids) => {
+      const found = await rows.findMany({ where: { sessionId, type, id: { in: ids } } });
+      return new Map(found.map((row) => [row.id, row.value]));
+    },
+    write: async (changes) => {
+      await prisma.$transaction(changes.map(({ type, id, value }) =>
+        value === null
+          ? rows.deleteMany({ where: { sessionId, type, id } })
+          : rows.upsert({ where: where(type, id), create: { sessionId, type, id, value }, update: { value } }),
+      ));
+    },
+    entries: async function* (type) {
+      for (const row of await rows.findMany({ where: { sessionId, type } })) yield [row.id, row.value] as const;
+    },
+    ids: async function* (type) {
+      for (const row of await rows.findMany({ where: { sessionId, type }, select: { id: true } })) yield row.id;
+    },
+    clear: async () => {
+      await rows.deleteMany({ where: { sessionId, type: { not: '__creds__' } } });
+    },
+  };
+}
+
+NestWhatsModule.forRootAsync({
+  inject: [PrismaService],
+  useFactory: (prisma: PrismaService) => ({
+    adapters: [
+      new BaileysAdapterFactory({
+        authStore: createAuthStore({
+          kind: 'prisma',
+          backend: (sessionId) => prismaBackend(prisma, sessionId),
+          remove: async (sessionId) => {
+            await prisma.baileysAuth.deleteMany({ where: { sessionId } });
+          },
+        }),
+      }),
+    ],
+    clients: [new NestWhatsClientConfig(BaileysAdapterFactory, { name: 'personal' })],
+    reconnect: {},
+  }),
+  clientNames: ['personal'],
+});
+```
+
+The same shape fits TypeORM, Drizzle, Mongoose, Redis or anything else that can store strings by key. For a store that needs more control than records — its own handles to open and close — implement `BaileysAuthStore` (`open` and `remove`) directly.
 
 ### Authenticating
 
@@ -333,11 +409,24 @@ export class StoryService {
 > [!IMPORTANT]
 > `postStatus` requires `audience` here. WhatsApp encrypts a status for the ids it is given, and posting without them reaches nobody while looking like a success — so the adapter refuses instead.
 
-`BaileysMessagingService` is only the escape hatch: it adds `sendRaw`, which takes Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions` — polls, events, albums, locations, contact cards — for the things Baileys alone offers:
+`BaileysMessagingService` adds what Baileys alone offers, by client name:
+
+| Method | What it does |
+|---|---|
+| `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy. Both images or both videos; making the smaller one is up to you. |
+| `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album. Returns the album message, then each item. |
+| `sendImagePoll(chatId, { name, options: [{ name, image }] })` | A poll whose options are pictures. Votes arrive as `pollVote`. |
+| `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
+| `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
+| `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
 ```typescript
+await this.messaging.sendAlbum(chatId, [beach, sunset, clip], { client: 'personal' });
 await this.messaging.sendRaw(chatId, { poll: { name: 'Almoço?', values: ['Sim', 'Não'] } });
 ```
+
+> [!NOTE]
+> Baileys no longer installs `sharp`. Without it or `jimp`, images and videos are sent without a thumbnail; the adapter warns once at startup when neither is installed.
 
 ## 🔓 Raw access
 

@@ -1,6 +1,8 @@
-import type { NewsletterMetadata } from "@whiskeysockets/baileys";
-import type { NestWhatsMedia } from "nestwhats";
+import type { NewsletterMetadata, WAMessageKey } from "@whiskeysockets/baileys";
+import type { NestWhatsMedia, NestWhatsMessageContent } from "nestwhats";
 import { toCanonicalJid, toNativeJid } from "./jid.js";
+import { toSendContent } from "./media.js";
+import { type BaileysMessage, sendAndWrap } from "./message.js";
 import type { BaileysSocketHandle } from "./socket-handle.js";
 
 /**
@@ -123,8 +125,47 @@ export class BaileysNewsletter {
 		);
 	}
 
+	/**
+	 * Admin only. Publishes to the channel; `subscriberOnly` restricts the
+	 * post to paying subscribers.
+	 */
+	public async post(
+		content: NestWhatsMessageContent,
+		options: { subscriberOnly?: boolean } = {},
+	): Promise<BaileysMessage> {
+		return sendAndWrap(
+			this.handle,
+			this.jid,
+			toSendContent(content),
+			options.subscriberOnly ? { newsletterSubscriberOnly: true } : undefined,
+		);
+	}
+
+	/** Admin only. Replaces the text of a post, the way WhatsApp Web does. */
+	public async editPost(
+		post: BaileysMessage | WAMessageKey,
+		text: string,
+	): Promise<void> {
+		await this.handle.socket.sendMessage(this.jid, {
+			text,
+			edit: keyOf(post),
+		});
+	}
+
+	/**
+	 * Admin only. WhatsApp refuses to delete a post it has not acknowledged
+	 * yet, so a post deleted right after `post()` may throw.
+	 */
+	public async deletePost(post: BaileysMessage | WAMessageKey): Promise<void> {
+		await this.handle.socket.sendMessage(this.jid, { delete: keyOf(post) });
+	}
+
 	/** Owner only. */
 	public async delete(): Promise<void> {
 		await this.handle.socket.newsletterDelete(this.jid);
 	}
+}
+
+function keyOf(post: BaileysMessage | WAMessageKey): WAMessageKey {
+	return "raw" in post ? post.raw.key : post;
 }
