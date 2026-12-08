@@ -139,6 +139,13 @@ export interface NestWhatsAdapter<TRaw = unknown> {
 	 * lasts as long as the connection, so call it again after a reconnect.
 	 */
 	subscribePresence?(contactId: string): Promise<void>;
+	/**
+	 * `AdapterCapability.Pause` — closes the connection and keeps the
+	 * credentials. Must end with a `connectionUpdate` of `Disconnected` and
+	 * `DisconnectKind.Paused`, which is what stops the core from reconnecting;
+	 * `initialize()` brings the client back.
+	 */
+	pause?(): Promise<void>;
 
 	/** Events this adapter emits; used to validate dynamic bindings. */
 	readonly supportedEvents?: ReadonlySet<string>;

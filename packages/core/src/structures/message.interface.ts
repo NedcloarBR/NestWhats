@@ -1,6 +1,10 @@
 import type { NestWhatsChat } from "./chat.interface.js";
 import type { NestWhatsContact } from "./contact.interface.js";
-import type { NestWhatsMedia, NestWhatsMessageContent } from "./media.js";
+import type {
+	NestWhatsMedia,
+	NestWhatsMediaStream,
+	NestWhatsMessageContent,
+} from "./media.js";
 import type { NestWhatsMessageType } from "./message-type.enum.js";
 
 /**
@@ -53,6 +57,15 @@ export interface NestWhatsMessage<TRaw = unknown> {
 	 * answers `undefined` rather than throwing.
 	 */
 	downloadMedia?(): Promise<NestWhatsMedia | undefined>;
+	/**
+	 * The attachment as a stream, without buffering it — for video and
+	 * documents that should go straight to disk or object storage.
+	 *
+	 * `undefined` on the same terms as `downloadMedia`. The stream may still
+	 * fail partway: consume it fully and handle its `error` before keeping
+	 * what it produced.
+	 */
+	downloadMediaStream?(): Promise<NestWhatsMediaStream | undefined>;
 	/** Reacts with a single emoji; an empty string removes the reaction. */
 	react?(emoji: string): Promise<void>;
 	/**

@@ -76,6 +76,12 @@ export class ReconnectPolicy {
 					delayMs: 0,
 					reason: "the credentials were rejected — authenticate again",
 				};
+			case DisconnectKind.Paused:
+				return {
+					retry: false,
+					delayMs: 0,
+					reason: "the client was paused — resume it to reconnect",
+				};
 			default:
 				break;
 		}

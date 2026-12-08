@@ -61,6 +61,11 @@ export interface AdapterCapabilities {
 	 * there, when privacy allows it at all.
 	 */
 	subscribePresence: "subscribePresence";
+	/**
+	 * `pause` — closing the connection on purpose while keeping the session,
+	 * so `resume` comes back without authenticating again.
+	 */
+	pause: "pause";
 }
 
 /**
@@ -105,6 +110,7 @@ export const AdapterCapability = {
 	Block: "block",
 	PostStatus: "postStatus",
 	SubscribePresence: "subscribePresence",
+	Pause: "pause",
 } as const satisfies Record<string, AdapterCapability>;
 
 /**
@@ -130,6 +136,7 @@ const CAPABILITY_METHODS = new Map<string, string>([
 	["block", "setBlocked"],
 	["postStatus", "postStatus"],
 	["subscribePresence", "subscribePresence"],
+	["pause", "pause"],
 ]);
 
 /**
