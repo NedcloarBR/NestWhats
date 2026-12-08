@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [4.1.0](https://github.com/NedcloarBR/NestWhats/compare/v4.0.2...v4.1.0) - (2026-12-08)
+
+## Features
+
+- **core:** Add media streams, call updates, pause and timeout errors ([8e996fe](https://github.com/NedcloarBR/NestWhats/commit/8e996feb5b2becb977c1b2353ac99ea9268dccfd))
+
 # [4.0.2](https://github.com/NedcloarBR/NestWhats/compare/v4.0.1...v4.0.2) - (2026-09-09)
 
 ## Bug Fixes
