@@ -47,30 +47,38 @@ jobs:
           ref: master
           fetch-depth: 0
 
-      # Nothing goes out that CI has not passed. A run still in progress —
+      # Nothing goes out that CI has not passed. CI skips commits that only
+      # touch .github/**, so the run checked is the latest one on master, and
+      # everything after it must be such a commit. A run still in progress —
       # the release started right after a merge — is waited for.
       - name: Require a green CI run for this commit
         timeout-minutes: 30
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha="$(git rev-parse HEAD)"
-          id="$(gh run list --workflow ci.yml --commit "$sha" --event push \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$id" ]; then
-            echo "::error::No CI run for $sha. Push it to master and let CI run first."
+          head="$(git rev-parse HEAD)"
+          read -r id tested < <(gh run list --workflow ci.yml --branch master --event push \
+            --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          if [ -z "${id:-}" ] || ! git merge-base --is-ancestor "$tested" "$head"; then
+            echo "::error::No CI run on master covers $head. Let CI run on master first."
+            exit 1
+          fi
+          untested="$(git diff --name-only "$tested" "$head" | grep -v '^\.github/' || true)"
+          if [ -n "$untested" ]; then
+            echo "::error::CI has not run on $head yet; these changed since $tested:"
+            echo "$untested"
             exit 1
           fi
           if [ "$(gh run view "$id" --json status --jq .status)" != "completed" ]; then
-            echo "CI run $id for $sha is still running; waiting for it"
+            echo "CI run $id for $tested is still running; waiting for it"
             gh run watch "$id" --interval 30 > /dev/null || true
           fi
           conclusion="$(gh run view "$id" --json conclusion --jq .conclusion)"
           if [ "$conclusion" != "success" ]; then
-            echo "::error::CI run $id for $sha ended '$conclusion'. Fix it, then run the release again."
+            echo "::error::CI run $id for $tested ended '$conclusion'. Fix it, then run the release again."
             exit 1
           fi
-          echo "CI run $id for $sha passed"
+          echo "CI run $id for $tested passed; $head differs from it only in .github/"
 
       # Node 22, like CI: the dev dependencies' native modules ship binaries
       # for it. Trusted publishing needs npm 11.5.1+, installed in the next step.
