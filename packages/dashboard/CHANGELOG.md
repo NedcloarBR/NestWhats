@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [3.1.0](https://github.com/NedcloarBR/NestWhats/compare/dashboard-v3.0.0...dashboard-v3.1.0) - (2026-12-08)
+
+## Features
+
+- **dashboard:** Add a pause action for clients that support it ([9b9b347](https://github.com/NedcloarBR/NestWhats/commit/9b9b3476dd4007657a0b04f438147e38659c8090))
+
+## Bug Fixes
+
+- **release:** Resolve biome through yarn in the release hooks ([1e65743](https://github.com/NedcloarBR/NestWhats/commit/1e65743fdd8e635d51bfd5d9fb8bd81f885d2112))
+- **docs:** Match the repository name casing in every URL ([032fdff](https://github.com/NedcloarBR/NestWhats/commit/032fdffcfebc8ac11611392009bfaeb1296ab4a9))
+
 # [3.0.0](https://github.com/NedcloarBR/NestWhats/compare/dashboard-v2.0.0...dashboard-v3.0.0) - (2026-09-09)
 
 ## Features
