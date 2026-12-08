@@ -1,0 +1,94 @@
+name: Release
+
+# Every package with releasable commits since its last tag is released once
+# CI has passed on master; scripts/release.mjs decides which and how far.
+on:
+  workflow_run:
+    workflows: ["Continuous Integration"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Only show what would be released"
+        type: boolean
+        default: true
+
+# One release at a time, and never cancel one in flight: a package published
+# without its tag and changelog commit is worse than a late release.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      # Release commits, tags and GitHub releases.
+      contents: write
+      # npm trusted publishing: the registry accepts this run's OIDC token in
+      # place of a stored secret, and attaches provenance on its own.
+      id-token: write
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      # CI passed for one commit; if master has moved past it, the next CI run
+      # will trigger this again for the newer commit, so this one stops here.
+      - name: Check master is the commit CI tested
+        if: github.event_name == 'workflow_run'
+        id: head
+        run: |
+          if [ "$(git rev-parse HEAD)" != "${{ github.event.workflow_run.head_sha }}" ]; then
+            echo "master moved past ${{ github.event.workflow_run.head_sha }}; skipping"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Trusted publishing needs npm 11.5.1 or later; Node 24 ships it.
+      - name: Install Node v24
+        if: steps.head.outputs.stale != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: yarn
+          cache-dependency-path: yarn.lock
+
+      - name: Update npm
+        if: steps.head.outputs.stale != 'true'
+        run: npm install -g npm@latest
+
+      - name: Install git-cliff
+        if: steps.head.outputs.stale != 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff@2.14.2
+
+      - name: Install dependencies
+        if: steps.head.outputs.stale != 'true'
+        run: yarn install --immutable
+        env:
+          HUSKY: "0"
+
+      - name: Configure git
+        if: steps.head.outputs.stale != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Release
+        if: steps.head.outputs.stale != 'true'
+        run: node scripts/release.mjs --publish ${{ (github.event_name == 'workflow_dispatch' && inputs.dry-run) && '--dry-run' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Release commits must not run the local commit hooks.
+          HUSKY: "0"

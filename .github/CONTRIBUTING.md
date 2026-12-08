@@ -50,3 +50,17 @@ You can help contribute by:
 - Translation language files (help with previous translations or make support for another language)
 - Optimization on files. (Know a better way on a function, make a pull request and I'll have a look)
 - Donating (Donating helps me stay motivated to providing open source code, that anyone can use)
+
+### 6. How releases happen
+
+Releases are automatic. Once CI passes on `master`, the [Release workflow](workflows/release.yml) releases every package with releasable commits since its last tag, deciding the version from the commit messages:
+
+| Commit | Release |
+|---|---|
+| `feat!:` or a `BREAKING CHANGE:` footer | major |
+| `feat:` | minor |
+| `fix:`, `perf:`, or a security fix | patch |
+| anything else (`docs`, `refactor`, `test`, `chore`, …) | none on its own; it goes into the next changelog |
+
+So the commit type is the release decision, and a package is released only when the commit touches files inside it — a `fix` that changes two packages releases both. To see what the next run would do, run `node scripts/release.mjs` — without flags it only prints the plan. The workflow can also be started by hand from the Actions tab, as a dry run by default.
+
