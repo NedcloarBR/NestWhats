@@ -203,6 +203,9 @@ for (const release of publish ? releases : []) {
 	const args = ["release-it", release.next, "--ci", "--npm.skipChecks"];
 	if (dryRun) args.push("--dry-run");
 	execFileSync("yarn", args, { cwd: release.dir, stdio: "inherit" });
+	// Even in dry-run, release-it really runs `npm version`, which rewrites
+	// package.json; left there, it fails the next package's clean-tree check.
+	if (dryRun) run("git", ["checkout", "HEAD", "--", release.dir]);
 	summary.push(
 		`| \`${release.name}\` | ${release.current} | ${release.next} | ${release.bump} |`,
 	);
