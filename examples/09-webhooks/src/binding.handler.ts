@@ -13,7 +13,10 @@ export class BindingHandler {
 
 		await message.reply(
 			all
-				.map((h) => `${bound.includes(h) ? "[on] " : "[off]"} ${h}`)
+				.map(
+					(h) =>
+						`${bound.includes(h.key) ? "[on] " : "[off]"} ${h.key} (${h.event})`,
+				)
 				.join("\n") || "none",
 		);
 	}
@@ -21,20 +24,20 @@ export class BindingHandler {
 	@Command({ name: "bind", description: "Binds a webhook handler" })
 	public async onBind(
 		@Message() message: NestWhatsMessage,
-		@Args() handler: string,
+		@Args(0) handler: string,
 	) {
 		// If the client's adapter cannot emit that event, the bind is skipped
 		// with a warning rather than silently never firing.
-		await this.webhooks.bind(handler, { client: "personal" });
+		this.webhooks.register({ client: "personal", handlers: [handler] });
 		await message.reply(`bound ${handler}`);
 	}
 
 	@Command({ name: "unbind", description: "Unbinds a webhook handler" })
 	public async onUnbind(
 		@Message() message: NestWhatsMessage,
-		@Args() handler: string,
+		@Args(0) handler: string,
 	) {
-		await this.webhooks.unbind(handler, { client: "personal" });
+		this.webhooks.unregister({ client: "personal", handlers: [handler] });
 		await message.reply(`unbound ${handler}`);
 	}
 }

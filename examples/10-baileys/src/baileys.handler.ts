@@ -1,5 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { BaileysEvents, BaileysOn } from "@nestwhats/platform-baileys";
+import {
+	BaileysAdapter,
+	BaileysEvents,
+	BaileysOn,
+} from "@nestwhats/platform-baileys";
 import {
 	Args,
 	Client,
@@ -18,15 +22,15 @@ export class BaileysHandler {
 	@Command({ name: "story", description: "Posts to status" })
 	public async onStory(
 		@Client() client: NestWhatsClient,
-		@Args() text: string,
+		@Args() words: string[],
 	) {
-		await client.postStatus(text);
+		await client.postStatus(words.join(" "));
 	}
 
 	@Command({ name: "watch", description: "Subscribes to a contact presence" })
 	public async onWatch(
 		@Client() client: NestWhatsClient,
-		@Args() contactId: string,
+		@Args(0) contactId: string,
 	) {
 		// Nothing is returned: the answers arrive as `presenceUpdate` events. A
 		// subscription lasts as long as the connection, so call it again after a
@@ -45,14 +49,16 @@ export class BaileysHandler {
 		);
 	}
 
-	// Capabilities this package registers itself, checked like a built-in one.
+	// A capability this package registers itself: `supports` answers for it
+	// like a built-in one, and the method lives on the Baileys adapter.
 	@Command({ name: "community", description: "Starts a community" })
 	public async onCommunity(
 		@Client() client: NestWhatsClient,
-		@Args() subject: string,
+		@Args() words: string[],
 	) {
 		if (!client.supports("createCommunity")) return;
-		await client.createCommunity(subject);
+		if (!(client.adapter instanceof BaileysAdapter)) return;
+		await client.adapter.createCommunity(words.join(" "), "");
 	}
 
 	/**
@@ -62,7 +68,7 @@ export class BaileysHandler {
 	 */
 	@BaileysOn("pollVote")
 	public onVote(@Context() [, vote]: ContextOf<"pollVote", BaileysEvents>) {
-		this.logger.log(`vote on ${vote.pollId}`);
+		this.logger.log(`vote on ${vote.messageId} in ${vote.chatId}`);
 	}
 
 	/**

@@ -2,8 +2,8 @@ import { ArgumentsHost, Catch } from "@nestjs/common";
 import {
 	CapabilityNotSupportedError,
 	CommandContext,
+	NestWhatsArgumentsHost,
 	NestWhatsExceptionFilter,
-	NestWhatsExecutionContext,
 } from "nestwhats";
 
 /**
@@ -16,7 +16,7 @@ import {
 export class UnsupportedFilter implements NestWhatsExceptionFilter {
 	public async catch(err: CapabilityNotSupportedError, host: ArgumentsHost) {
 		const [, message] =
-			NestWhatsExecutionContext.create(host).getContext<CommandContext>();
+			NestWhatsArgumentsHost.create(host).getContext<CommandContext>();
 
 		await message.reply(`this platform cannot ${err.capability}`);
 	}

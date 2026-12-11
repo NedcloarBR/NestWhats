@@ -12,8 +12,8 @@ npm install && npm run build && npm start
 | Send | What happens |
 |---|---|
 | `!hooks` | Lists every `@Webhook()` handler and whether it is bound |
-| `!bind onMessage` | From now on, messages are forwarded |
-| `!unbind onMessage` | They stop, with the app still running |
+| `!bind ForwardHandler.onMessage` | From now on, messages are forwarded |
+| `!unbind ForwardHandler.onMessage` | They stop, with the app still running |
 
 Restart and the bindings come back: `JsonFileWebhookStorage` keeps them in
 `.nestwhats/webhook-bindings.json`.
