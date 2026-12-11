@@ -1,4 +1,5 @@
 import { DisconnectKind, type DisconnectReason } from "./disconnect-reason.js";
+import type { ReconnectQueueOptions } from "./reconnect-queue.js";
 
 /** Tuning for {@link ReconnectPolicy}; every field has a sensible default. */
 export interface ReconnectPolicyOptions {
@@ -15,11 +16,34 @@ export interface ReconnectPolicyOptions {
 	 */
 	forbiddenCooldownMs?: number;
 	/**
+	 * Refusals in a row before `forbiddenCooldownMs` applies. A single refusal
+	 * is often transient, so the first ones back off as usual. Any other kind
+	 * of drop starts the count over. Defaults to 3.
+	 */
+	forbiddenAfter?: number;
+	/**
+	 * Give up after this many drops in a row while waiting for a QR scan or a
+	 * pairing code, instead of minting new ones for nobody. Defaults to
+	 * unlimited; call `initialize()` again to start over after giving up.
+	 */
+	maxPairingAttempts?: number;
+	/**
 	 * Random share added to each delay, 0–1. Spreads the retries of several
 	 * clients that dropped together instead of reconnecting them in lockstep.
 	 * Defaults to 0.2.
 	 */
 	jitter?: number;
+}
+
+/** Everything `reconnect` in `forRoot` takes: the policy plus the shared queue. */
+export interface ReconnectOptions
+	extends ReconnectPolicyOptions,
+		ReconnectQueueOptions {}
+
+/** What the drop interrupted, beyond its reason. */
+export interface ReconnectContext {
+	/** The client was waiting for a QR scan or a pairing code when it dropped. */
+	pairing?: boolean;
 }
 
 /** Whether to try again, and when. */
@@ -36,6 +60,8 @@ const DEFAULTS = {
 	maxDelayMs: 60_000,
 	maxAttempts: Number.POSITIVE_INFINITY,
 	forbiddenCooldownMs: 300_000,
+	forbiddenAfter: 3,
+	maxPairingAttempts: Number.POSITIVE_INFINITY,
 	jitter: 0.2,
 } satisfies Required<ReconnectPolicyOptions>;
 
@@ -47,11 +73,13 @@ const DEFAULTS = {
  * expected restart should come back at once, and a refused account needs to be
  * left alone for a while. Everything else backs off exponentially.
  *
- * The policy holds only the attempt counter, so one instance belongs to one
+ * The policy holds only its counters, so one instance belongs to one
  * client. Call `reset()` once the client is up again.
  */
 export class ReconnectPolicy {
 	private attempts = 0;
+	private forbiddenStreak = 0;
+	private pairingFailures = 0;
 	private readonly options: Required<ReconnectPolicyOptions>;
 
 	public constructor(options: ReconnectPolicyOptions = {}) {
@@ -62,7 +90,10 @@ export class ReconnectPolicy {
 		return this.attempts;
 	}
 
-	public next(reason?: DisconnectReason): ReconnectDecision {
+	public next(
+		reason?: DisconnectReason,
+		context: ReconnectContext = {},
+	): ReconnectDecision {
 		switch (reason?.kind) {
 			case DisconnectKind.LoggedOut:
 				return {
@@ -86,6 +117,24 @@ export class ReconnectPolicy {
 				break;
 		}
 
+		this.forbiddenStreak =
+			reason?.kind === DisconnectKind.Forbidden ? this.forbiddenStreak + 1 : 0;
+
+		// A restart is how a successful scan ends, so it is not a failed pairing.
+		if (context.pairing && reason?.kind !== DisconnectKind.RestartRequired) {
+			this.pairingFailures++;
+			if (this.pairingFailures >= this.options.maxPairingAttempts) {
+				const failures = this.pairingFailures;
+				// A manual initialize() after giving up deserves the full count again.
+				this.pairingFailures = 0;
+				return {
+					retry: false,
+					delayMs: 0,
+					reason: `pairing did not complete after ${failures} attempt(s) — call initialize() to try again`,
+				};
+			}
+		}
+
 		this.attempts++;
 		if (this.attempts > this.options.maxAttempts) {
 			return {
@@ -95,7 +144,7 @@ export class ReconnectPolicy {
 			};
 		}
 
-		if (reason?.kind === DisconnectKind.Forbidden) {
+		if (this.forbiddenStreak >= this.options.forbiddenAfter) {
 			return {
 				retry: true,
 				delayMs: this.withJitter(this.options.forbiddenCooldownMs),
@@ -121,6 +170,8 @@ export class ReconnectPolicy {
 	/** Call when the client is back up, so the next drop starts from the base delay. */
 	public reset(): void {
 		this.attempts = 0;
+		this.forbiddenStreak = 0;
+		this.pairingFailures = 0;
 	}
 
 	private withJitter(delayMs: number): number {

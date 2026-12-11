@@ -11,7 +11,8 @@ import {
 	type ConnectionUpdate,
 	DERIVED_CONNECTION_EVENTS,
 	type DisconnectReason,
-	type ReconnectPolicyOptions,
+	type ReconnectOptions,
+	type ReconnectQueue,
 	ReconnectRunner,
 } from "../adapter/index.js";
 import { CommandsService } from "../commands/commands.service.js";
@@ -28,14 +29,22 @@ import { ClientsRegistryService } from "./clients-registry.service.js";
 /** How a client's connection updates are turned into events. */
 export interface InternalEventsOptions extends ConnectionEventSourceOptions {
 	/** When set, the core reconnects the client after a drop. Off by default. */
-	reconnect?: ReconnectPolicyOptions;
+	reconnect?: ReconnectOptions;
+	/** Shared by every client, so a drop that hits them all comes back in waves. */
+	reconnectQueue?: ReconnectQueue;
 }
+
+const AWAITING_AUTH: ReadonlySet<ClientStatus> = new Set([
+	ClientStatus.QrReceived,
+	ClientStatus.PairingCodeReceived,
+]);
 
 function createReconnectRunner(
 	client: NestWhatsClient,
 	name: string,
 	registry: ClientsRegistryService,
-	options: ReconnectPolicyOptions,
+	options: ReconnectOptions,
+	queue?: ReconnectQueue,
 ): ReconnectRunner {
 	return new ReconnectRunner(
 		{
@@ -56,6 +65,7 @@ function createReconnectRunner(
 				),
 		},
 		options,
+		queue,
 	);
 }
 
@@ -79,8 +89,15 @@ export function bindInternalEvents(
 		options,
 	);
 	const reconnect = options.reconnect
-		? createReconnectRunner(client, name, registry, options.reconnect)
+		? createReconnectRunner(
+				client,
+				name,
+				registry,
+				options.reconnect,
+				options.reconnectQueue,
+			)
 		: undefined;
+	let awaitingAuth = false;
 
 	adapter.on("connectionUpdate", (update: ConnectionUpdate) => {
 		// The registry always reflects reality immediately, debounce or not: the
@@ -92,10 +109,17 @@ export function bindInternalEvents(
 		if (update.status === ClientStatus.Ready) {
 			const info = adapter.getInfo();
 			if (info) registry.updateInfo(name, info);
+			awaitingAuth = false;
 			reconnect?.succeeded();
 		}
+		if (AWAITING_AUTH.has(update.status)) {
+			awaitingAuth = true;
+			reconnect?.settled();
+		}
 		if (update.status === ClientStatus.Disconnected) {
-			reconnect?.schedule(update.reason);
+			reconnect?.settled();
+			reconnect?.schedule(update.reason, { pairing: awaitingAuth });
+			awaitingAuth = false;
 		}
 
 		events.apply(update);
@@ -212,6 +236,7 @@ export class NestWhatsClientService
 		private readonly clientsRegistry: ClientsRegistryService,
 		private readonly commandsService: CommandsService,
 		private readonly listenerRegistry: ListenerRegistryService,
+		private readonly reconnectQueue?: ReconnectQueue,
 	) {}
 
 	public onModuleInit(): void {
@@ -230,6 +255,7 @@ export class NestWhatsClientService
 			{
 				disconnectDebounceMs: this.options.disconnectDebounceMs,
 				reconnect: this.options.reconnect,
+				reconnectQueue: this.reconnectQueue,
 			},
 		);
 	}

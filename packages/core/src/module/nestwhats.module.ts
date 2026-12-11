@@ -1,4 +1,5 @@
 import { DynamicModule, Logger, Module, Provider, Scope } from "@nestjs/common";
+import { ReconnectQueue } from "../adapter/reconnect-queue.js";
 import { NestWhatsClient } from "../client/client.js";
 import { NestWhatsClientService } from "../client/client.service.js";
 import {
@@ -105,6 +106,7 @@ function buildSyncProviders(resolved: ResolvedClientOptions): {
 					clientsRegistry: ClientsRegistryService,
 					commandsService: CommandsService,
 					listenerRegistry: ListenerRegistryService,
+					reconnectQueue: ReconnectQueue,
 				) =>
 					new NestWhatsClientService(
 						ref,
@@ -112,12 +114,14 @@ function buildSyncProviders(resolved: ResolvedClientOptions): {
 						clientsRegistry,
 						commandsService,
 						listenerRegistry,
+						reconnectQueue,
 					),
 				inject: [
 					clientToken,
 					ClientsRegistryService,
 					CommandsService,
 					ListenerRegistryService,
+					ReconnectQueue,
 				],
 			},
 		],
@@ -195,6 +199,7 @@ function buildAsyncProviders(
 					clientsRegistry: ClientsRegistryService,
 					commandsService: CommandsService,
 					listenerRegistry: ListenerRegistryService,
+					reconnectQueue: ReconnectQueue,
 				) =>
 					new NestWhatsClientService(
 						ref,
@@ -202,6 +207,7 @@ function buildAsyncProviders(
 						clientsRegistry,
 						commandsService,
 						listenerRegistry,
+						reconnectQueue,
 					),
 				inject: [
 					resolvedToken,
@@ -209,6 +215,7 @@ function buildAsyncProviders(
 					ClientsRegistryService,
 					CommandsService,
 					ListenerRegistryService,
+					ReconnectQueue,
 				],
 			},
 		],

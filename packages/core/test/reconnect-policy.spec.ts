@@ -73,14 +73,27 @@ describe("backoff", () => {
 
 describe("reasons that change the delay", () => {
 	// Retrying a refusal at the usual pace only deepens the block.
-	it("waits the long cooldown when the account is refused", () => {
+	it("waits the long cooldown once the account is refused enough times in a row", () => {
 		const policy = noJitter({
 			baseDelayMs: 1_000,
 			forbiddenCooldownMs: 300_000,
 		});
-		expect(policy.next({ kind: DisconnectKind.Forbidden }).delayMs).toBe(
-			300_000,
-		);
+		const refused = { kind: DisconnectKind.Forbidden };
+		expect(policy.next(refused).delayMs).toBe(1_000);
+		expect(policy.next(refused).delayMs).toBe(2_000);
+		expect(policy.next(refused).delayMs).toBe(300_000);
+	});
+
+	it("starts the refusal count over after any other drop", () => {
+		const policy = noJitter({
+			forbiddenAfter: 2,
+			forbiddenCooldownMs: 300_000,
+		});
+		const refused = { kind: DisconnectKind.Forbidden };
+		policy.next(refused);
+		policy.next({ kind: DisconnectKind.ConnectionLost });
+		expect(policy.next(refused).delayMs).not.toBe(300_000);
+		expect(policy.next(refused).delayMs).toBe(300_000);
 	});
 
 	// An expected restart is not a failure, so it comes back at the base delay
@@ -138,5 +151,54 @@ describe("jitter", () => {
 			).toBeGreaterThanOrEqual(1_000);
 		}
 		expect(policy.next().delayMs).toBeGreaterThanOrEqual(1_000);
+	});
+});
+
+describe("pairing", () => {
+	const lost = { kind: DisconnectKind.ConnectionLost };
+
+	it("keeps minting codes by default", () => {
+		const policy = noJitter();
+		for (let i = 0; i < 20; i++) {
+			expect(policy.next(lost, { pairing: true }).retry).toBe(true);
+		}
+	});
+
+	it("gives up after maxPairingAttempts drops while waiting for a scan", () => {
+		const policy = noJitter({ maxPairingAttempts: 3 });
+		expect(policy.next(lost, { pairing: true }).retry).toBe(true);
+		expect(policy.next(lost, { pairing: true }).retry).toBe(true);
+		const decision = policy.next(lost, { pairing: true });
+		expect(decision.retry).toBe(false);
+		expect(decision.reason).toContain("pairing did not complete");
+	});
+
+	// Baileys closes with a restart right after a successful scan.
+	it("does not count the restart that follows a scan", () => {
+		const policy = noJitter({ maxPairingAttempts: 1 });
+		expect(
+			policy.next({ kind: DisconnectKind.RestartRequired }, { pairing: true })
+				.retry,
+		).toBe(true);
+	});
+
+	it("ignores drops that happen outside pairing", () => {
+		const policy = noJitter({ maxPairingAttempts: 1 });
+		expect(policy.next(lost).retry).toBe(true);
+		expect(policy.next(lost).retry).toBe(true);
+	});
+
+	it("gives a manual retry after giving up the full count again", () => {
+		const policy = noJitter({ maxPairingAttempts: 2 });
+		policy.next(lost, { pairing: true });
+		expect(policy.next(lost, { pairing: true }).retry).toBe(false);
+		expect(policy.next(lost, { pairing: true }).retry).toBe(true);
+	});
+
+	it("clears the count once the client is up", () => {
+		const policy = noJitter({ maxPairingAttempts: 2 });
+		policy.next(lost, { pairing: true });
+		policy.reset();
+		expect(policy.next(lost, { pairing: true }).retry).toBe(true);
 	});
 });

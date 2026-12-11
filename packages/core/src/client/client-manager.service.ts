@@ -11,6 +11,7 @@ import type {
 	AdapterOptionsSchema,
 	AdapterPlatform,
 } from "../adapter/index.js";
+import { ReconnectQueue } from "../adapter/reconnect-queue.js";
 import { CommandsService } from "../commands/commands.service.js";
 import { ListenerRegistryService } from "../listeners/listener-registry.service.js";
 import { resolveFactory } from "../module/adapter-registry.js";
@@ -77,6 +78,7 @@ export class NestWhatsClientManagerService
 		private readonly registry: ClientsRegistryService,
 		private readonly listenerRegistry: ListenerRegistryService,
 		private readonly commandsService: CommandsService,
+		private readonly reconnectQueue: ReconnectQueue,
 		@Optional()
 		@Inject(NESTWHATS_GLOBAL_OPTIONS_TOKEN)
 		private readonly globalOptions?: NestWhatsGlobalOptions,
@@ -204,6 +206,7 @@ export class NestWhatsClientManagerService
 			bindInternalEvents(client, options.name, this.registry, {
 				disconnectDebounceMs: this.globalOptions?.disconnectDebounceMs,
 				reconnect: this.globalOptions?.reconnect,
+				reconnectQueue: this.reconnectQueue,
 			}),
 		);
 		this.registry.add({

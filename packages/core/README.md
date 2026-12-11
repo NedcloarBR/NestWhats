@@ -857,9 +857,11 @@ Libraries disagree on who owns reconnection, so the core stays out of it unless 
 NestWhatsModule.forRoot({ /* … */ reconnect: {} })
 ```
 
-With `reconnect` set, a client that drops is brought back on a backoff decided by the `DisconnectKind`: one second doubling to a minute for a lost connection, straight back for an expected restart, a five-minute cooldown when the platform is refusing the account, and never after a logout or an auth failure — nothing there can be fixed by trying again. A client that recovered on its own before the timer fired is left alone.
+With `reconnect` set, a client that drops is brought back on a backoff decided by the `DisconnectKind`: one second doubling to a minute for a lost connection, straight back for an expected restart, a five-minute cooldown once the platform has refused the account three times in a row (`forbiddenAfter`), and never after a logout or an auth failure — nothing there can be fixed by trying again. A client that recovered on its own before the timer fired is left alone.
 
-Leave it off for platforms that reconnect internally, or the two will race. `ReconnectPolicy` and `ReconnectRunner` are exported for adapters that would rather own the loop themselves.
+At most four clients reconnect at once across the module (`concurrency`), so a network blip that drops them all brings them back in waves instead of one burst; each holds its place until it is up, asks for a QR or pairing code, or drops again, for up to `slotTimeoutMs` (20s). `maxPairingAttempts` stops renewing a QR that nobody scans after that many rounds. Every attempt is logged with the reason the client dropped.
+
+Leave it off for platforms that reconnect internally, or the two will race. `ReconnectPolicy`, `ReconnectRunner` and `ReconnectQueue` are exported for adapters that would rather own the loop themselves.
 
 ### Phone numbers
 

@@ -14,4 +14,5 @@ export * from "./disconnect-reason.js";
 export * from "./message-status.js";
 export * from "./presence.js";
 export * from "./reconnect-policy.js";
+export * from "./reconnect-queue.js";
 export * from "./reconnect-runner.js";

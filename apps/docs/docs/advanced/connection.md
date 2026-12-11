@@ -76,12 +76,35 @@ including the one WhatsApp closes right after pairing. Turn it on for both.
 
 ```typescript
 NestWhatsModule.forRoot({
-  reconnect: {},   // 1s doubling to 60s, 5 min cooldown when refused, never after a logout
+  reconnect: {},   // 1s doubling to 60s, never after a logout, 4 clients at a time
 })
 ```
 
 One timer at a time, and nothing fires for a client that came back while the
 timer was pending.
+
+| Option | Default | What it does |
+|---|---|---|
+| `baseDelayMs` / `maxDelayMs` | `1000` / `60000` | First delay, doubling up to the ceiling |
+| `maxAttempts` | unlimited | Give up after this many attempts in a row |
+| `forbiddenAfter` | `3` | Refusals in a row before the long cooldown; a single one is often transient |
+| `forbiddenCooldownMs` | `300000` | How long to leave a refused account alone |
+| `maxPairingAttempts` | unlimited | Give up after this many drops while waiting for a QR scan or pairing code |
+| `concurrency` | `4` | Clients reconnecting at once, across the whole module |
+| `slotTimeoutMs` | `20000` | How long one reconnect may hold its place in that limit |
+| `jitter` | `0.2` | Random share added to each delay |
+
+A network blip drops every client together. `concurrency` brings them back in
+waves rather than in one burst, which is what the platform would read as abuse.
+A reconnect keeps its place until the client is up, asks for a QR or pairing
+code, or drops again.
+
+With `maxPairingAttempts`, a QR nobody scans stops being renewed after that many
+rounds; call `initialize()` (or restart the client from the dashboard) to start
+over.
+
+Each attempt is logged with the reason the client dropped, such as
+`Reconnecting in 1s (attempt 1): connection_lost (408 Connection was lost)`.
 
 ## Shutdown
 
