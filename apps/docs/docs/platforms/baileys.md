@@ -14,7 +14,7 @@ makes running many numbers on one server practical.
 npm install @nestwhats/platform-baileys baileys
 ```
 
-The peer range is `baileys@^7.2.0`. Baileys is published as `baileys` and
+The peer range is `baileys@^7.2.1`. Baileys is published as `baileys` and
 mirrored as `@whiskeysockets/baileys`; this package imports `baileys`, the name
 Baileys itself recommends, so install that one and import its types from it.
 
@@ -212,6 +212,8 @@ no word for:
 | `importGroupHistory(message)` | Imports a history bundle another member sent |
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may share the group's history, and whether this account offers it |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from what the account has stored |
+| `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections; this account's without an id |
+| `getCommunities()` | The communities this account is in |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a LID-only contact for their number, or shares this account's |
 | `sendRaw(chatId, content, options)` | Anything else, with Baileys' whole option surface |
 
@@ -256,7 +258,8 @@ hiding them behind `raw`:
 
 | Capability | What it covers |
 |---|---|
-| `createCommunity` / `readCommunity` | Communities, the groups that hold groups |
+| `createCommunity` / `readCommunity` / `listCommunities` | Communities, the groups that hold groups |
+| `readCatalog` | Business catalogs, this account's or another's |
 | `createNewsletter` / `readNewsletter` | Channels, by id or invite code |
 | `joinGroup` | Joining a group by invite code |
 | `previewInvite` | Looking at a group before joining it |

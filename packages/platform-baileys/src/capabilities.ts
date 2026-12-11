@@ -2,7 +2,7 @@ import { registerCapability } from "nestwhats";
 
 /**
  * What Baileys can do that the core has no name for: communities, channels,
- * declining calls, group message history, and the account's privacy
+ * business catalogs, declining calls, group message history, and the account's privacy
  * settings. They are declared
  * here rather than hidden behind `raw`, so `client.supports('rejectCall')`
  * answers, and a dashboard lists them.
@@ -20,6 +20,10 @@ declare module "nestwhats" {
 		readNewsletter: "getNewsletter";
 		/** `getCommunity` — reading a community, with the community operations on it. */
 		readCommunity: "getCommunity";
+		/** `getCommunities` — the communities this account belongs to. */
+		listCommunities: "getCommunities";
+		/** `getCatalog` — a business's products, this account's or another's. */
+		readCatalog: "getCatalog";
 		/** `joinGroup` — joining a group by invite code. */
 		joinGroup: "joinGroup";
 		/** `getInviteInfo` — looking at a group before joining it. */
@@ -41,6 +45,8 @@ registerCapability("createCommunity", "createCommunity");
 registerCapability("createNewsletter", "createNewsletter");
 registerCapability("readNewsletter", "getNewsletter");
 registerCapability("readCommunity", "getCommunity");
+registerCapability("listCommunities", "getCommunities");
+registerCapability("readCatalog", "getCatalog");
 registerCapability("joinGroup", "joinGroup");
 registerCapability("previewInvite", "getInviteInfo");
 registerCapability("setDisappearing", "setDefaultDisappearing");

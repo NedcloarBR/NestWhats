@@ -77,6 +77,9 @@ import {
 import { withPortableErrors } from "./portable-errors.js";
 import { SocketHealthCheck } from "./socket-health.js";
 import {
+	type BaileysCatalogCollection,
+	type BaileysCatalogOptions,
+	type BaileysCatalogPage,
 	BaileysChat,
 	BaileysContact,
 	type BaileysInteractiveReply,
@@ -1532,6 +1535,48 @@ export class BaileysAdapter
 		return metadata?.isCommunity
 			? new BaileysChat(jid, metadata, this)
 			: undefined;
+	}
+
+	/** `listCommunities` — a Baileys-only capability, registered by this package. */
+	public async getCommunities(): Promise<BaileysChat[]> {
+		const communities = await this.socket.communityFetchAllParticipating();
+		return Object.entries(communities).map(
+			([jid, metadata]) => new BaileysChat(jid, metadata, this),
+		);
+	}
+
+	/**
+	 * `readCatalog` — a Baileys-only capability, registered by this package.
+	 *
+	 * @param businessId - whose catalog; this account's when omitted.
+	 */
+	public async getCatalog(
+		businessId?: string,
+		options: BaileysCatalogOptions = {},
+	): Promise<BaileysCatalogPage> {
+		const { products, nextPageCursor } = await this.socket.getCatalog({
+			jid: businessId === undefined ? undefined : toNativeJid(businessId),
+			limit: options.limit,
+			cursor: options.cursor,
+		});
+		return { products, nextCursor: nextPageCursor };
+	}
+
+	/**
+	 * A business's catalog collections, with their products.
+	 *
+	 * @param businessId - whose catalog; this account's when omitted.
+	 * @param limit - collections to return.
+	 */
+	public async getCollections(
+		businessId?: string,
+		limit?: number,
+	): Promise<BaileysCatalogCollection[]> {
+		const { collections } = await this.socket.getCollections(
+			businessId === undefined ? undefined : toNativeJid(businessId),
+			limit,
+		);
+		return collections;
 	}
 
 	/** `createNewsletter` — a Baileys-only capability, registered by this package. */

@@ -14,7 +14,7 @@ o que torna prático rodar muitos números num servidor só.
 npm install @nestwhats/platform-baileys baileys
 ```
 
-O range de peer é `baileys@^7.2.0`. O Baileys é publicado como `baileys` e
+O range de peer é `baileys@^7.2.1`. O Baileys é publicado como `baileys` e
 espelhado como `@whiskeysockets/baileys`; este pacote importa `baileys`, o nome
 que o próprio Baileys recomenda, então instale esse e importe os tipos dele.
 
@@ -214,6 +214,8 @@ portável não tem como dizer:
 | `importGroupHistory(message)` | Importa um pacote de histórico que outro membro enviou |
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Quem pode compartilhar o histórico do grupo, e se esta conta oferece |
 | `getPhoneNumber(id)` / `getLid(id)` | A outra metade de um par LID ↔ telefone, do que a conta tem guardado |
+| `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | O catálogo de uma empresa, uma página por vez, e as coleções dele; o desta conta sem id |
+| `getCommunities()` | As comunidades de que esta conta participa |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
 | `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
 
@@ -258,7 +260,8 @@ de escondê-las atrás do `raw`:
 
 | Capacidade | O que cobre |
 |---|---|
-| `createCommunity` / `readCommunity` | Comunidades, os grupos que seguram grupos |
+| `createCommunity` / `readCommunity` / `listCommunities` | Comunidades, os grupos que seguram grupos |
+| `readCatalog` | Catálogos de empresas, desta conta ou de outra |
 | `createNewsletter` / `readNewsletter` | Canais, por id ou código de convite |
 | `joinGroup` | Entrar num grupo por código de convite |
 | `previewInvite` | Espiar um grupo antes de entrar |
