@@ -59,6 +59,7 @@ aceita; a tabela é o que este pacote acrescenta ou lê por conta própria.
 | `fetchLatestVersion` | `true` | Perguntar ao WhatsApp a versão Web atual antes de conectar |
 | `logLevel` | `error` | Quanto do log do próprio Baileys chega ao Nest |
 | `rejectCalls` | `false` | Recusar chamadas recebidas automaticamente |
+| `healthCheckIntervalMs` | `60000` | Confere se o socket continua aberto; 3 falhas seguidas viram uma queda. `0` desliga |
 | `passkey` | — | Assina o desafio de passkey do WhatsApp; veja abaixo |
 | `passkeyTimeoutMs` | `60000` | Quanto esperar por uma resposta ao `passkeyChallenge` |
 | `chatStore` | `true` | Acompanhar a lista de chats; veja [Listando chats](#listando-chats) |

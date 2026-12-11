@@ -137,6 +137,15 @@ export const BAILEYS_OPTIONS_SCHEMA: AdapterOptionsSchema = [
 			"Hang up on every call as it arrives. The call event still fires.",
 	},
 	{
+		key: "healthCheckIntervalMs",
+		label: "Connection health check (ms)",
+		type: "number",
+		placeholder: "60000",
+		description:
+			"How often to confirm the socket is still open; three failures in a row end it so `reconnect` can bring it back. 0 turns it off.",
+		advanced: true,
+	},
+	{
 		key: "autoImportGroupHistory",
 		label: "Import group history automatically",
 		type: "boolean",
