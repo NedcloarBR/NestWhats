@@ -10,7 +10,7 @@ export interface ReconnectRunnerHooks {
 	reconnect(): Promise<void>;
 	/** False when the client recovered on its own while the timer was pending. */
 	isStillDown(): boolean;
-	onAttempt?(attempt: number, delayMs: number): void;
+	onAttempt?(attempt: number, delayMs: number, reason?: DisconnectReason): void;
 	onGiveUp?(reason: string): void;
 	onError?(err: unknown, attempt: number): void;
 }
@@ -46,7 +46,7 @@ export class ReconnectRunner {
 		}
 
 		const attempt = this.policy.attempt;
-		this.hooks.onAttempt?.(attempt, decision.delayMs);
+		this.hooks.onAttempt?.(attempt, decision.delayMs, reason);
 		this.timer = setTimeout(() => {
 			this.timer = undefined;
 			if (!this.hooks.isStillDown()) return;
