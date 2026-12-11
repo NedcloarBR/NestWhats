@@ -10,6 +10,7 @@ import {
 	type ConnectionEventSourceOptions,
 	type ConnectionUpdate,
 	DERIVED_CONNECTION_EVENTS,
+	type DisconnectReason,
 	type ReconnectPolicyOptions,
 	ReconnectRunner,
 } from "../adapter/index.js";
@@ -43,9 +44,9 @@ function createReconnectRunner(
 			// still down, so a flap that recovered on its own is left alone.
 			isStillDown: () =>
 				registry.getEntry(name)?.status === ClientStatus.Disconnected,
-			onAttempt: (attempt, delayMs) =>
+			onAttempt: (attempt, delayMs, reason) =>
 				bindLogger.log(
-					`[${name}] Reconnecting in ${Math.round(delayMs / 1000)}s (attempt ${attempt})`,
+					`[${name}] Reconnecting in ${Math.round(delayMs / 1000)}s (attempt ${attempt})${describeReason(reason)}`,
 				),
 			onGiveUp: (reason) =>
 				bindLogger.warn(`[${name}] Not reconnecting: ${reason}`),
@@ -107,6 +108,16 @@ export function bindInternalEvents(
 }
 
 const bindLogger = new Logger("NestWhats");
+
+function describeReason(reason?: DisconnectReason): string {
+	if (!reason) return "";
+	const details = [reason.code, reason.message].filter(
+		(part) => part !== undefined && part !== "",
+	);
+	return details.length > 0
+		? `: ${reason.kind} (${details.join(" ")})`
+		: `: ${reason.kind}`;
+}
 
 function getListenerKey(listener: {
 	getClass(): { name?: string } | undefined;
