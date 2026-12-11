@@ -102,6 +102,7 @@ export const ADAPTER_OWN_EVENTS = [
 	"passkeyChallenge",
 	"passkeyResult",
 	"pollVote",
+	"interactiveReply",
 ] as const;
 
 /**

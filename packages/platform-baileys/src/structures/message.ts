@@ -5,6 +5,10 @@ import {
 	downloadMediaMessage,
 	generateMessageIDV2,
 	getContentType,
+	getInteractiveResponse,
+	getStatusMention,
+	type InteractiveResponse,
+	isGroupStatusMessage,
 	isJidStatusBroadcast,
 	isLidUser,
 	isPnUser,
@@ -168,8 +172,54 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		return !!info?.isForwarded || (info?.forwardingScore ?? 0) > 0;
 	}
 
+	/** A personal status, or a status posted inside a group. */
 	public get isStatus() {
-		return isJidStatusBroadcast(this.nativeJid);
+		return isJidStatusBroadcast(this.nativeJid) || this.isGroupStatus;
+	}
+
+	/**
+	 * A status posted inside a group: `chatId` is the group and `senderId` the
+	 * author. Reacting to or deleting it through this message sends the flag
+	 * WhatsApp needs; a reply is an ordinary group message quoting it.
+	 */
+	public get isGroupStatus() {
+		return isGroupStatusMessage(this.raw);
+	}
+
+	/**
+	 * Which kind of status publication this is, when it is one: `personal`,
+	 * `group` or `channel`. Unset on ordinary messages, including ones that
+	 * quote or mention a status.
+	 */
+	public get statusKind(): WAMessage["statusKind"] {
+		return this.raw.statusKind;
+	}
+
+	/**
+	 * The answer, when this message replies to buttons, a list or a native
+	 * flow — the same shape for every kind.
+	 */
+	public get interactiveResponse(): InteractiveResponse | undefined {
+		return getInteractiveResponse(this.raw);
+	}
+
+	/**
+	 * The status this message is a mention notice for: someone mentioned this
+	 * chat in their status.
+	 */
+	public get statusMention(): { statusId: string | undefined } | undefined {
+		const mention = getStatusMention(this.raw.message);
+		return mention ? { statusId: mention.statusId } : undefined;
+	}
+
+	/** A group's message history, sent to this account as a new member. */
+	public get isGroupHistoryBundle() {
+		return !!this.raw.message?.messageHistoryBundle;
+	}
+
+	/** Group statuses need their flag on reactions and deletes. */
+	private get statusOptions(): MiscMessageGenerationOptions | undefined {
+		return this.isGroupStatus ? { groupStatus: true } : undefined;
 	}
 
 	public get hasQuotedMessage() {
@@ -266,9 +316,11 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 	}
 
 	public async react(emoji: string): Promise<void> {
-		await this.handle.socket.sendMessage(this.nativeJid, {
-			react: { text: emoji, key: this.raw.key },
-		});
+		await this.handle.socket.sendMessage(
+			this.nativeJid,
+			{ react: { text: emoji, key: this.raw.key } },
+			this.statusOptions,
+		);
 	}
 
 	public async edit(content: string): Promise<BaileysMessage | undefined> {
@@ -331,9 +383,11 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 
 	public async delete(forEveryone?: boolean): Promise<void> {
 		if (forEveryone) {
-			await this.handle.socket.sendMessage(this.nativeJid, {
-				delete: this.raw.key,
-			});
+			await this.handle.socket.sendMessage(
+				this.nativeJid,
+				{ delete: this.raw.key },
+				this.statusOptions,
+			);
 			return;
 		}
 		await this.handle.socket.chatModify(

@@ -42,7 +42,7 @@ export class MultiFileAuthStore implements BaileysAuthStore {
 		if (!warned) {
 			warned = true;
 			new Logger("BaileysAuth").warn(
-				"Credentials are kept with useMultiFileAuthState, which Baileys does not recommend in production: it is not safe across processes and a crash mid-write can corrupt the session. Set `authStore` to SqliteAuthStore or to a store on your own database with createAuthStore; existing sessions are imported on first start.",
+				"Credentials are kept with useMultiFileAuthState, which Baileys does not recommend in production: it is not safe across processes, a crash mid-write can corrupt the session, and it keeps one file per message (the message secrets Baileys stores since 7.2). Set `authStore` to SqliteAuthStore or to a store on your own database with createAuthStore; existing sessions are imported on first start.",
 			);
 		}
 		const { state, saveCreds } = await useMultiFileAuthState(

@@ -8,6 +8,7 @@ import type {
 	PasskeyChallenge,
 	PasskeyResult,
 } from "../passkey/passkey-handshake.js";
+import type { BaileysInteractiveReply } from "../structures/interactive.js";
 import type { BaileysPollVote } from "../structures/poll.js";
 
 /** One delimiter at a time, so `message-receipt.update` resolves in one spelling. */
@@ -72,6 +73,11 @@ export interface BaileysAdapterOwnEvents {
 	 * reported, since that is what WhatsApp sends.
 	 */
 	pollVote: [vote: BaileysPollVote];
+	/**
+	 * Someone answered buttons, a list or a native flow. The reply also
+	 * arrives as `messageUpsert`; this is the same message, answer read out.
+	 */
+	interactiveReply: [reply: BaileysInteractiveReply];
 }
 
 /**

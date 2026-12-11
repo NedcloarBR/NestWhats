@@ -2,7 +2,8 @@ import { registerCapability } from "nestwhats";
 
 /**
  * What Baileys can do that the core has no name for: communities, channels,
- * declining calls, and the account's privacy settings. They are declared
+ * declining calls, group message history, and the account's privacy
+ * settings. They are declared
  * here rather than hidden behind `raw`, so `client.supports('rejectCall')`
  * answers, and a dashboard lists them.
  *
@@ -27,6 +28,8 @@ declare module "nestwhats" {
 		setDisappearing: "setDefaultDisappearing";
 		/** `rejectCall` — declining an incoming call. */
 		rejectCall: "rejectCall";
+		/** `sendGroupHistory` — sending a group's recent messages to new members. */
+		groupHistory: "sendGroupHistory";
 		/** `getPrivacySettings` — reading the account's privacy settings. */
 		readPrivacy: "getPrivacySettings";
 		/** `setPrivacySettings` — changing the account's privacy settings. */
@@ -42,5 +45,6 @@ registerCapability("joinGroup", "joinGroup");
 registerCapability("previewInvite", "getInviteInfo");
 registerCapability("setDisappearing", "setDefaultDisappearing");
 registerCapability("rejectCall", "rejectCall");
+registerCapability("groupHistory", "sendGroupHistory");
 registerCapability("readPrivacy", "getPrivacySettings");
 registerCapability("setPrivacy", "setPrivacySettings");
