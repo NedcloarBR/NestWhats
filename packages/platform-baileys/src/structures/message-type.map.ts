@@ -28,4 +28,6 @@ export const MESSAGE_TYPE_MAP: Partial<
 	pollCreationMessage: NestWhatsMessageType.Poll,
 	pollCreationMessageV2: NestWhatsMessageType.Poll,
 	pollCreationMessageV3: NestWhatsMessageType.Poll,
+	pollCreationMessageV5: NestWhatsMessageType.Poll,
+	pollCreationMessageV6: NestWhatsMessageType.Poll,
 };

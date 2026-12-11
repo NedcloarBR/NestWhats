@@ -1,3 +1,4 @@
+export * from "./catalog.js";
 export * from "./chat.js";
 export * from "./contact.js";
 export * from "./group-status.js";

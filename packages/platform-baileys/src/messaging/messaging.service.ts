@@ -20,6 +20,10 @@ import type {
 } from "../adapter.js";
 import type { WebAuthnAssertion } from "../passkey/index.js";
 import {
+	type BaileysCatalogCollection,
+	type BaileysCatalogOptions,
+	type BaileysCatalogPage,
+	type BaileysChat,
 	type BaileysMessage,
 	type GroupStatusOptions,
 	type ImagePoll,
@@ -179,6 +183,35 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			toNativeJid(chatId),
 			{ sharePhoneNumber: true },
 		);
+	}
+
+	/** One page of a business's catalog; this account's when `businessId` is omitted. */
+	public getCatalog(
+		businessId?: string,
+		catalogOptions?: BaileysCatalogOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysCatalogPage> {
+		return this.getBaileysAdapter(options?.client).getCatalog(
+			businessId,
+			catalogOptions,
+		);
+	}
+
+	/** A business's catalog collections; this account's when `businessId` is omitted. */
+	public getCollections(
+		businessId?: string,
+		limit?: number,
+		options?: MessagingOptions,
+	): Promise<BaileysCatalogCollection[]> {
+		return this.getBaileysAdapter(options?.client).getCollections(
+			businessId,
+			limit,
+		);
+	}
+
+	/** The communities this account belongs to. */
+	public getCommunities(options?: MessagingOptions): Promise<BaileysChat[]> {
+		return this.getBaileysAdapter(options?.client).getCommunities();
 	}
 
 	/** The phone-number id behind a LID, from stored mappings only. */

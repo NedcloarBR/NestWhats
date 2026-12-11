@@ -30,7 +30,7 @@ This package connects [NestWhats](https://www.npmjs.com/package/nestwhats) to Wh
 > **It is not guaranteed you will not be blocked by using this method. WhatsApp does not allow bots or unofficial clients on their platform, so this shouldn't be considered totally safe.**
 
 > [!NOTE]
-> Tested against `baileys` **7.2.0**; the peer range is `^7.2.0`. 6.x is a different API and is not supported.
+> Tested against `baileys` **7.2.1**; the peer range is `^7.2.1`. 6.x is a different API and is not supported.
 
 ## ⬇️ Installation
 
@@ -50,7 +50,7 @@ Baileys is published as `baileys`, and mirrored as `@whiskeysockets/baileys`. Th
 1.x depended on `@whiskeysockets/baileys`. Swap the package and the imports; nothing else changes, and sessions carry over:
 
 ```bash
-$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.0
+$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.1
 ```
 
 ```diff
@@ -97,6 +97,8 @@ What Baileys has that the core has no name for is added to the vocabulary rather
 |---|---|---|
 | `createCommunity` | `createCommunity(subject, description)` | Starts a community — a group that holds groups. Comes back as a chat with the group and community operations on it. |
 | `readCommunity` | `getCommunity(id)` | Fetches a community this account is in, as the same chat. `undefined` otherwise. |
+| `listCommunities` | `getCommunities()` | The communities this account is in, as chats. |
+| `readCatalog` | `getCatalog(businessId?, { limit, cursor }?)` | One page of a business's products — this account's when the id is omitted — and the `nextCursor` for the next page. `getCollections(businessId?, limit?)` gives the catalog's collections. Creating and editing products is not offered: WhatsApp moved it to a service Baileys does not speak yet. |
 | `createNewsletter` | `createNewsletter(name, description?)` | Starts a channel. Comes back as a `BaileysNewsletter`. |
 | `readNewsletter` | `getNewsletter(idOrInviteCode)` | Fetches a channel by canonical `…@newsletter` id, or by the invite code after `whatsapp.com/channel/` for one this account does not follow yet. |
 | `joinGroup` | `joinGroup(inviteCode)` | Joins a group by its invite code and answers the canonical id. |
@@ -348,7 +350,7 @@ public answer(@Param('name') name: string, @Body() assertion: WebAuthnAssertion)
 Everything else — the ephemeral identity, the nonce commitment, the encrypted pairing request — is the adapter's, in `PasskeyHandshake`. A challenge nobody answers only times out and is logged, so leaving both paths unconfigured costs nothing on accounts that do not need a passkey. The flow has been observed in the field on the pairing-code login; on a QR login it is wired identically (`phoneNumber` is then absent from the context) but has not been seen to fire — WhatsApp may simply never ask there, since the phone approves a QR itself.
 
 > [!WARNING]
-> Baileys, 7.2.0 included, can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload. Upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) made it wait for the complete one and was closed without merging; if you hit it, apply that patch to your Baileys install.
+> Baileys, 7.2.1 included, can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload. Upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) made it wait for the complete one and was closed without merging; if you hit it, apply that patch to your Baileys install.
 
 ### Linked device identity
 
@@ -448,6 +450,8 @@ export class StoryService {
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may send the group's history, and this account's preference for offering it when adding someone. |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
+| `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
+| `getCommunities()` | The communities this account is in. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
 ```typescript
