@@ -4,6 +4,7 @@ export * from "./chat-store.js";
 export * from "./group-metadata-cache.js";
 export * from "./message-cache.js";
 export * from "./ttl-cache.js";
+export * from "./voip.js";
 
 // Side effect: registers the Baileys-only capabilities with the core.
 import "./capabilities.js";

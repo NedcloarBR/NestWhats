@@ -227,6 +227,7 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 | `groupCache` | `boolean` | `true` | Cache group participant lists between sends. |
 | `groupCacheTtlMs` | `number` | `300000` | How long a cached participant list stays good. |
 | `messageCacheMax` | `number` | `2000` | How many messages to remember for resends, revokes, markers and poll votes. Also what `sendGroupHistory` picks from by default. |
+| `voip` | `boolean \| BaileysVoipOptions` | `false` | Voice and video calls through `baileys-voip`. See [Calls](#-calls). |
 
 Baileys' own options that matter for 7.2's features pass straight through: `autoImportGroupHistory` imports every group history bundle sent to this account, `recentMessageCache` sizes the cache that answers retry receipts, and `mediaUploadTimeoutMs` (in `sendRaw`'s `sendOptions`) gives up on an upload host after that long without progress.
 
@@ -403,6 +404,7 @@ Adapter-only events, from no Baileys event:
 - `passkeyChallenge` and `passkeyResult`, for pairing by passkey.
 - `pollVote` — the whole tally after a vote, which needs the poll's options, so it fires only while that poll is still in the message cache.
 - `interactiveReply` — `{ response, message }` when someone taps a button, a list row or a native flow. The reply is also an ordinary `messageUpsert`; `response` is Baileys' one shape for every kind of answer.
+- With the `voip` option: `incomingCall`, `missedCall`, `callEndedElsewhere`, `groupCallNotice` and `voipError`. See [Calls](#-calls).
 
 Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`.
 
@@ -448,6 +450,7 @@ export class StoryService {
 | `sendGroupHistory(groupId, receivers, options)` | Sends the group's recent messages to new members. Picks from the remembered messages unless `messages` is passed. |
 | `importGroupHistory(message)` | Imports a history bundle another member sent; the messages arrive as `messagingHistorySet`. |
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may send the group's history, and this account's preference for offering it when adding someone. |
+| `placeCall(id, { video })` / `placeGroupCall(targets)` / `getCallManager()` | Calls, with the `voip` option. See [Calls](#-calls). |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
@@ -466,6 +469,39 @@ Received messages say what they are: `isGroupStatus` and `statusKind` (`personal
 
 > [!NOTE]
 > Baileys no longer installs `sharp`. Without it or `jimp`, images and videos are sent without a thumbnail; the adapter warns once at startup when neither is installed.
+
+## 📞 Calls
+
+Voice and video calls go through [`baileys-voip`](https://github.com/WhiskeySockets/Baileys/tree/master/packages/voip), an optional peer that runs WhatsApp's calling stack in WebAssembly, with `node-datachannel` for the media transport:
+
+```bash
+$ npm i baileys-voip node-datachannel
+```
+
+Then turn on `voip` (pass an object to configure the call manager, such as `dialRelay`):
+
+```typescript
+new BaileysAdapterFactory({ voip: true })
+```
+
+```typescript
+import { createAudioPlayer, createAudioResource, entersState, CallStatus } from 'baileys-voip';
+
+@BaileysOn('incomingCall')
+public async onIncomingCall(@Context() [, offer]: ContextOf<'incomingCall', BaileysEvents>) {
+  const call = await offer.accept();
+  await entersState(call, CallStatus.Active, 30_000);
+  const player = createAudioPlayer();
+  call.subscribe(player);
+  player.play(createAudioResource('./welcome.mp3'));
+}
+
+const call = await this.messaging.placeCall('5511999998888@user', { video: false });
+```
+
+The call manager belongs to one socket and the adapter builds a new socket on every reconnect, so the adapter rebuilds the manager with it and re-emits its events: `incomingCall`, `missedCall`, `callEndedElsewhere` (another of the account's devices answered or declined), `groupCallNotice` and `voipError`. Listeners attached once keep working across reconnects; ask `getCallManager()` for the manager each time rather than keeping it. With `rejectCalls`, offers are declined through the call manager and `incomingCall` does not fire.
+
+FFmpeg on `PATH` is needed to play anything other than raw PCM, and FFmpeg with libx264 for video. The package is new upstream: expect rough edges.
 
 ## 🔓 Raw access
 

@@ -6,6 +6,7 @@ import type {
 	WAMessage,
 	WASocket,
 } from "baileys";
+import type { Call, CallMediaOptions, GroupCallOptions } from "baileys-voip";
 import {
 	type MessagingOptions,
 	type NestWhatsMedia,
@@ -40,6 +41,7 @@ import {
 	sendReplyButtons,
 	toNativeJid,
 } from "../structures/index.js";
+import type { CallManager } from "../voip.js";
 
 /**
  * Options for {@link BaileysMessagingService.sendRaw}: the client to send
@@ -55,7 +57,7 @@ export interface RawSendOptions extends MessagingOptions {
  * Sending media, presence, read receipts, revokes and the social operations
  * are portable and live on `NestWhatsMessagingService`, which this extends —
  * use those unless you need something Baileys alone offers: HD media, albums,
- * image polls, buttons and lists, group statuses, group history,
+ * image polls, buttons and lists, group statuses, group history, calls,
  * asking for or sharing a phone number, LID lookups, or anything else
  * through `sendRaw`. It is also where a passkey
  * challenge is answered by client name, which is what an HTTP endpoint has.
@@ -342,6 +344,43 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		return this.getBaileysAdapter(options?.client).setGroupHistoryToggle(
 			groupId,
 			enabled,
+		);
+	}
+
+	/** The client's `baileys-voip` call manager. Needs the `voip` option. */
+	public getCallManager(options?: MessagingOptions): Promise<CallManager> {
+		return this.getBaileysAdapter(options?.client).getCallManager();
+	}
+
+	/**
+	 * Calls a contact. Resolves once the offer is out, with the call ringing;
+	 * wait for it with `entersState(call, CallStatus.Active, ms)` from
+	 * `baileys-voip`. Needs the `voip` option.
+	 */
+	public async placeCall(
+		contactId: string,
+		callOptions?: CallMediaOptions,
+		options?: MessagingOptions,
+	): Promise<Call> {
+		const calls = await this.getCallManager(options);
+		return calls.place(toNativeJid(contactId), callOptions);
+	}
+
+	/**
+	 * Starts a group call: a group id rings every member, a list of contacts
+	 * rings them. Needs the `voip` option.
+	 */
+	public async placeGroupCall(
+		targets: string | string[],
+		callOptions?: GroupCallOptions,
+		options?: MessagingOptions,
+	): Promise<Call> {
+		const calls = await this.getCallManager(options);
+		return calls.placeGroupCall(
+			Array.isArray(targets) ? targets.map(toNativeJid) : toNativeJid(targets),
+			callOptions?.group
+				? { ...callOptions, group: toNativeJid(callOptions.group) }
+				: callOptions,
 		);
 	}
 }

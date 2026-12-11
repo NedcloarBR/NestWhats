@@ -146,6 +146,15 @@ export const BAILEYS_OPTIONS_SCHEMA: AdapterOptionsSchema = [
 		advanced: true,
 	},
 	{
+		key: "voip",
+		label: "Voice and video calls",
+		type: "boolean",
+		default: false,
+		description:
+			"Answer and place calls through baileys-voip. Needs baileys-voip, node-datachannel and baileys installed.",
+		advanced: true,
+	},
+	{
 		key: "autoImportGroupHistory",
 		label: "Import group history automatically",
 		type: "boolean",

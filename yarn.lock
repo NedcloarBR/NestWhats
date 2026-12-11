@@ -5494,6 +5494,7 @@ __metadata:
     "@types/node": "npm:22.19.19"
     "@types/qrcode": "npm:^1.5.6"
     baileys: "npm:7.2.1"
+    baileys-voip: "npm:0.1.1"
     better-sqlite3: "npm:11.10.0"
     nestwhats: "workspace:*"
     qrcode: "npm:^1.5.4"
@@ -5505,12 +5506,18 @@ __metadata:
     "@nestjs/common": ^10.2.0 || ^11.0.0 || ^12.0.0
     "@nestjs/core": ^10.2.0 || ^11.0.0 || ^12.0.0
     baileys: ^7.2.1
+    baileys-voip: ^0.1.1
     better-sqlite3: ^11.0.0 || ^12.11.1
     nestwhats: ^4.1.0
+    node-datachannel: ">=0.33.6"
     reflect-metadata: ^0.2.1
     rxjs: ^7.2.0
   peerDependenciesMeta:
+    baileys-voip:
+      optional: true
     better-sqlite3:
+      optional: true
+    node-datachannel:
       optional: true
   languageName: unknown
   linkType: soft
@@ -8217,6 +8224,24 @@ __metadata:
   version: 0.6.1
   resolution: "baileys-core@npm:0.6.1"
   checksum: 10c0/8dcab4ebb74760694866fe86250b47f23be8945beeb13811e56eaa878aa34408cd45111e5dbba9d99fb7e164b23ee51935c664e153965d7ad3ae297865516001
+  languageName: node
+  linkType: hard
+
+"baileys-voip@npm:0.1.1":
+  version: 0.1.1
+  resolution: "baileys-voip@npm:0.1.1"
+  dependencies:
+    qrcode-terminal: "npm:0.12.0"
+    ws: "npm:8.23.0"
+  peerDependencies:
+    baileys: ^7.2.0
+    node-datachannel: ">=0.33.6"
+  peerDependenciesMeta:
+    node-datachannel:
+      optional: true
+  bin:
+    baileys-voip-tester: dist/tester/server.js
+  checksum: 10c0/e6df6f7be8385a49ae5b1a085930039f1d8119781ab40f9a11f0218f9102f2dc352fad22c43af35c1aaf4857a3b0e57de0ad352c8fa853ecb238322087d1b9a0
   languageName: node
   linkType: hard
 
@@ -17075,6 +17100,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"qrcode-terminal@npm:0.12.0":
+  version: 0.12.0
+  resolution: "qrcode-terminal@npm:0.12.0"
+  bin:
+    qrcode-terminal: ./bin/qrcode-terminal.js
+  checksum: 10c0/1d8996a743d6c95e22056bd45fe958c306213adc97d7ef8cf1e03bc1aeeb6f27180a747ec3d761141921351eb1e3ca688f7b673ab54cdae9fa358dffaa49563c
+  languageName: node
+  linkType: hard
+
 "qrcode@npm:^1.5.4":
   version: 1.5.4
   resolution: "qrcode@npm:1.5.4"
@@ -20350,6 +20384,21 @@ __metadata:
     signal-exit: "npm:^3.0.2"
     typedarray-to-buffer: "npm:^3.1.5"
   checksum: 10c0/7fb67affd811c7a1221bed0c905c26e28f0041e138fb19ccf02db57a0ef93ea69220959af3906b920f9b0411d1914474cdd90b93a96e5cd9e8368d9777caac0e
+  languageName: node
+  linkType: hard
+
+"ws@npm:8.23.0":
+  version: 8.23.0
+  resolution: "ws@npm:8.23.0"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10c0/1de9b70701c03cdb1b22abd17a1488dc6d22b4dc36a8c32b173d955356ea3634e78aea8ec734a78201dbb34f5a402d9603df32ef267bd477228cd54ae158e2f8
   languageName: node
   linkType: hard
 
