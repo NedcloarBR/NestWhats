@@ -74,6 +74,7 @@ Ele aceita várias e exige todas.
 | `block` | `setBlocked` | Bloquear e desbloquear |
 | `postStatus` | `postStatus` | Publicar no status |
 | `subscribePresence` | `subscribePresence` | Ser avisado quando um contato entra e sai |
+| `pause` | `pause` | Desconectar de propósito mantendo a sessão |
 
 `AdapterCapability` é ao mesmo tempo o tipo união e um objeto com esses nomes,
 então `AdapterCapability.SendMedia` e `'sendMedia'` são o mesmo valor.

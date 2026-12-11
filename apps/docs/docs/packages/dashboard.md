@@ -47,6 +47,8 @@ polling.
 - **Capabilities**, collapsed, showing what the adapter can and cannot do
 - **Prefix**, editable, applied on the next message with no reconnect
 - **Webhook bindings**, when the webhook package is installed
+- **Actions**: Restart, a fresh QR, Logout, and Pause for adapters that
+  support it — Restart brings a paused client back
 
 The platform badge comes from the factory, not the connection, so it is right
 from the first render — long before the client is up.

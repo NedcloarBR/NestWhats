@@ -42,6 +42,7 @@ Available on every adapter, whatever the platform.
 | `authenticated` | — | Credentials accepted; not usable yet |
 | `ready` | — | Connected and able to send |
 | `disconnected` | `DisconnectReason \| undefined` | The client went down |
+| `callUpdate` | `NestWhatsCall` | A call was offered, missed, rejected or ended |
 
 `qr`, `pairingCode`, `authenticated`, `ready` and `disconnected` are **derived**
 by the core from `connectionUpdate`. An adapter reports state; the core decides
@@ -51,6 +52,20 @@ defeat `@Once`.
 
 Prefer the derived events. `connectionUpdate` is there when you need the raw
 stream.
+
+`callUpdate` is the portable call event. `status` is a `NestWhatsCallStatus` —
+`Timeout` is a missed call — and the payload carries `isGroup`, `isVideo` and,
+on Baileys, the group and the caller's phone number when they are addressed by a
+LID. whatsapp-web.js reports only the offer.
+
+```typescript
+@On('callUpdate')
+public async onCall(@Context() [client, call]: ContextOf<'callUpdate'>) {
+  if (call.status === NestWhatsCallStatus.Timeout && !call.isGroup) {
+    await client.sendMessage(call.from, 'Sorry I missed your call — what do you need?');
+  }
+}
+```
 
 ## Platform events
 

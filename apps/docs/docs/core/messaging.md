@@ -67,9 +67,29 @@ rather than as a missing capability.
 | `postStatus(content, options?)` | `PostStatus` |
 | `subscribePresence(contactId)` | `SubscribePresence` |
 | `logout()` | `Logout` |
+| `pause()` / `resume()` | `Pause` |
 
 Every one of them is `async`, so a capability the platform lacks comes back as a
 rejected promise — one `.catch` covers both that and a failure on the wire.
+
+When WhatsApp does not answer in time, the adapters reject with
+`NestWhatsTimeoutError` instead of their library's own error, keeping the
+original on `cause`. A timed-out send may still have reached WhatsApp, so retry
+only what is safe to repeat.
+
+## Pausing a client
+
+`pause` closes the connection and keeps the session. The core does not
+reconnect a paused client — `disconnected` fires with `DisconnectKind.Paused` —
+and `resume` brings it back without a new QR.
+
+```typescript
+if (client.supports(AdapterCapability.Pause)) {
+  await client.pause();
+  // …
+  await client.resume();
+}
+```
 
 ## Replying
 

@@ -54,9 +54,9 @@ $ pnpm add nestwhats @nestwhats/platform-whatsapp-web.js whatsapp-web.js
 Or with Baileys:
 
 ```bash
-$ npm i nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
-$ yarn add nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
-$ pnpm add nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
+$ npm i nestwhats @nestwhats/platform-baileys baileys
+$ yarn add nestwhats @nestwhats/platform-baileys baileys
+$ pnpm add nestwhats @nestwhats/platform-baileys baileys
 ```
 
 ## ⚙️ Usage

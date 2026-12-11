@@ -84,6 +84,12 @@ de leitura, revogações, busca de chat e contato, logout, criação e
 administração de grupo, nome/foto/recado do perfil, e bloqueio. Nas estruturas
 ele também implementa `message.edit`, `message.forward` e `chat.description`.
 
+O `pause()` fecha o navegador e mantém a sessão, e o
+`message.downloadMediaStream()` puxa um anexo da página em pedaços em vez de
+tudo de uma vez. Os timeouts do Puppeteer rejeitam como `NestWhatsTimeoutError`.
+O `callUpdate` portável vem do evento `call`, que só reporta a oferta e nunca o
+grupo, então ele sempre chega com status `Offer` e sem `groupId`.
+
 ## Desligamento
 
 O Puppeteer instala um handler próprio de `SIGINT` que chama
