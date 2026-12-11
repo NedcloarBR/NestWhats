@@ -34,7 +34,7 @@ export class AdminHandler {
 	@Command({ name: "add", description: "Creates a client at runtime" })
 	public async onAdd(
 		@Message() message: NestWhatsMessage,
-		@Args() name: string,
+		@Args(0) name: string,
 	) {
 		await this.manager.createClient({
 			name,
@@ -46,7 +46,7 @@ export class AdminHandler {
 	@Command({ name: "drop", description: "Destroys a virtual client" })
 	public async onDrop(
 		@Message() message: NestWhatsMessage,
-		@Args() name: string,
+		@Args(0) name: string,
 	) {
 		// Only virtual clients can be destroyed; a declared one belongs to the
 		// application lifecycle.
@@ -57,7 +57,7 @@ export class AdminHandler {
 	@Command({ name: "prefix", description: "Changes this client prefix" })
 	public async onPrefix(
 		@Message() message: NestWhatsMessage,
-		@Args() prefix: string,
+		@Args(0) prefix: string,
 	) {
 		// Read per message rather than captured at boot, so this takes effect on
 		// the next one with no reconnect.

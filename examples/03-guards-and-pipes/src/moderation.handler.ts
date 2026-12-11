@@ -7,7 +7,6 @@ import {
 import {
 	AdapterCapability,
 	Args,
-	Arguments,
 	Chat,
 	Client,
 	Command,
@@ -34,7 +33,7 @@ export class ModerationHandler {
 	public async onKick(
 		@Chat() chatId: string,
 		@Client() client: NestWhatsClient,
-		@Arguments(ParseArgs) { user }: KickDto,
+		@ParseArgs(KickDto) { user }: KickDto,
 	) {
 		const chat = await client.getChat(chatId);
 		// Group management is absent on a direct chat, so ask the member itself
@@ -54,9 +53,9 @@ export class ModerationHandler {
 	@UseFilters(UnsupportedFilter)
 	public async onStory(
 		@Client() client: NestWhatsClient,
-		@Args() args: string,
+		@Args() words: string[],
 	) {
-		await client.postStatus(args);
+		await client.postStatus(words.join(" "));
 	}
 
 	@Command({ name: "open", description: "Only during business hours" })

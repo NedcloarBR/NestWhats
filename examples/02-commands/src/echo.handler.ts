@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
 	Args,
-	Arguments,
 	Author,
 	Chat,
 	Command,
@@ -21,9 +20,9 @@ export class EchoHandler {
 	})
 	public async onEcho(
 		@Message() message: NestWhatsMessage,
-		@Args() args: string,
+		@Args() words: string[],
 	) {
-		await message.reply(args || "you said nothing");
+		await message.reply(words.join(" ") || "you said nothing");
 	}
 
 	// `prefix` overrides the client's for this command alone: `.version`.
@@ -46,7 +45,7 @@ export class EchoHandler {
 	@Command({ name: "ban", description: "Bans someone" })
 	public async onBan(
 		@Message() message: NestWhatsMessage,
-		@Arguments(ParseArgs) dto: BanDto,
+		@ParseArgs(BanDto) dto: BanDto,
 	) {
 		await message.reply(`would ban ${dto.user} for: ${dto.reason}`);
 	}

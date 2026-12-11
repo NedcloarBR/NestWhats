@@ -23,16 +23,16 @@ export class ConfigHandler {
 	@Subcommand({ name: "prefix", description: "Changes the prefix" })
 	public async onPrefix(
 		@Message() message: NestWhatsMessage,
-		@Args() args: string,
+		@Args(0) prefix: string,
 	) {
-		await message.reply(`prefix would become "${args}"`);
+		await message.reply(`prefix would become "${prefix}"`);
 	}
 
 	@Subcommand({ name: "locale", description: "Changes the language" })
 	public async onLocale(
 		@Message() message: NestWhatsMessage,
-		@Args() args: string,
+		@Args(0) locale: string,
 	) {
-		await message.reply(`locale would become "${args}"`);
+		await message.reply(`locale would become "${locale}"`);
 	}
 }

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { BaileysChat, MuteDuration } from "@nestwhats/platform-baileys";
 import {
 	Client,
 	Command,
@@ -24,7 +25,7 @@ export class ChatsHandler {
 		@Client() client: NestWhatsClient,
 	) {
 		const chats = await client.getChats();
-		const unread = chats.filter((chat) => chat.unreadCount > 0);
+		const unread = chats.filter((chat) => (chat.unreadCount ?? 0) > 0);
 
 		await message.reply(
 			unread.map((c) => `${c.name}: ${c.unreadCount}`).join("\n") || "all read",
@@ -36,9 +37,11 @@ export class ChatsHandler {
 		@Message() message: NestWhatsMessage,
 		@Client() client: NestWhatsClient,
 	) {
+		// Archiving, muting and marking read are Baileys chat operations.
 		const chat = await client.getChat(message.chatId);
-		await chat?.markRead();
-		await chat?.mute(8 * 60 * 60 * 1000);
-		await chat?.archive();
+		if (!(chat instanceof BaileysChat)) return;
+		await chat.markRead();
+		await chat.mute(MuteDuration.EightHours);
+		await chat.archive();
 	}
 }
