@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [3.2.0](https://github.com/NedcloarBR/NestWhats/compare/dashboard-v3.1.0...dashboard-v3.2.0) - (2026-12-11)
+
+## Features
+
+- **dashboard:** Switch calls per client from the card ([6139300](https://github.com/NedcloarBR/NestWhats/commit/6139300fe68ee3a63982b45c428c3ee95f5edddd))
+
 # [3.1.0](https://github.com/NedcloarBR/NestWhats/compare/dashboard-v3.0.0...dashboard-v3.1.0) - (2026-12-08)
 
 ## Features
