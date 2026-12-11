@@ -227,7 +227,7 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 | `groupCache` | `boolean` | `true` | Cache group participant lists between sends. |
 | `groupCacheTtlMs` | `number` | `300000` | How long a cached participant list stays good. |
 | `messageCacheMax` | `number` | `2000` | How many messages to remember for resends, revokes, markers and poll votes. Also what `sendGroupHistory` picks from by default. |
-| `voip` | `boolean \| BaileysVoipOptions` | `false` | Voice and video calls through `baileys-voip`. See [Calls](#-calls). |
+| `voip` | `boolean \| 'off' \| 'outgoing' \| 'full' \| BaileysVoipOptions` | `false` | Voice and video calls through `baileys-voip`, with their mode and limits. See [Calls](#-calls). |
 
 Baileys' own options that matter for 7.2's features pass straight through: `autoImportGroupHistory` imports every group history bundle sent to this account, `recentMessageCache` sizes the cache that answers retry receipts, and `mediaUploadTimeoutMs` (in `sendRaw`'s `sendOptions`) gives up on an upload host after that long without progress.
 
@@ -450,7 +450,8 @@ export class StoryService {
 | `sendGroupHistory(groupId, receivers, options)` | Sends the group's recent messages to new members. Picks from the remembered messages unless `messages` is passed. |
 | `importGroupHistory(message)` | Imports a history bundle another member sent; the messages arrive as `messagingHistorySet`. |
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may send the group's history, and this account's preference for offering it when adding someone. |
-| `placeCall(id, { video })` / `placeGroupCall(targets)` / `getCallManager()` | Calls, with the `voip` option. See [Calls](#-calls). |
+| `placeCall(id, { video })` / `placeGroupCall(targets)` / `getCallManager()` | Calls, inside the client's call limits. See [Calls](#-calls). |
+| `enableVoip(setting)` / `disableVoip()` / `getVoipStatus()` | Turns calls on, changes them or turns them off while the client runs. |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
@@ -478,11 +479,41 @@ Voice and video calls go through [`baileys-voip`](https://github.com/WhiskeySock
 $ npm i baileys-voip node-datachannel
 ```
 
-Then turn on `voip` (pass an object to configure the call manager, such as `dialRelay`):
+Calls are off by default, because they cost: the call engine is WebAssembly on the process's main thread, and sending video encodes it in the same process. `voip` decides how much of that a client takes on:
+
+| `voip` | What happens |
+|---|---|
+| `false` / `'off'` | No calls. The default. |
+| `'outgoing'` | Places calls only. The engine loads with the first call and unloads once calls have been over for `idleShutdownMs` (30s); offers keep ringing on the account's other devices. |
+| `true` / `'full'` | Places and answers calls. The engine runs for as long as the client is connected, since an offer can only be answered by an engine that saw it arrive. |
+
+An object sets the mode and the limits, plus `baileys-voip`'s own call-manager options such as `dialRelay`:
 
 ```typescript
-new BaileysAdapterFactory({ voip: true })
+import { BaileysAdapterFactory, CallBudget } from '@nestwhats/platform-baileys';
+
+new BaileysAdapterFactory({
+  voip: {
+    mode: 'full',
+    maxConcurrentCalls: 1,          // per client, placed and answered together
+    budget: new CallBudget(4),      // shared by every client of this factory
+    maxCallDurationMs: 10 * 60_000, // hung up after ten minutes
+    video: false,                   // the default: no placing or answering with video
+  },
+})
 ```
+
+Missing packages are reported once at startup and leave calls off for that client, instead of failing on every reconnect or on the first call. Calls can also be turned on, changed and off while the client runs; changing them hangs up calls in progress:
+
+```typescript
+await this.messaging.enableVoip('outgoing', { client: 'support' });
+this.messaging.getVoipStatus({ client: 'support' });  // { mode, running, activeCalls, maxConcurrentCalls, video }
+await this.messaging.disableVoip({ client: 'support' });
+```
+
+A mode, or `true`, keeps the limits the client was configured with — `maxConcurrentCalls`, `video` and the rest — and changes only the mode; an object replaces them. This is what the dashboard's **Calls** row does. A change made this way lasts until the application restarts; then each client comes back with the settings it was created with.
+
+**Virtual clients** — those created at runtime with `createClient` or from the dashboard — take calls like declared ones: they inherit the factory's `voip`, and `placeCall`, `enableVoip` and `VoipBridgeService` reach them by name. A `voip` in the client's own options replaces the factory's whole rather than merging with it, so such a client is not counted in the factory's `CallBudget`. Its options are also saved as JSON to bring it back after a restart, and a `CallBudget` or a function under `manager` does not survive that: keep those on the factory, and give a virtual client only plain values — `mode`, `maxConcurrentCalls`, `maxCallDurationMs`, `video`, `idleShutdownMs` — or nothing at all.
 
 ```typescript
 import { createAudioPlayer, createAudioResource, entersState, CallStatus } from 'baileys-voip';
@@ -496,12 +527,59 @@ public async onIncomingCall(@Context() [, offer]: ContextOf<'incomingCall', Bail
   player.play(createAudioResource('./welcome.mp3'));
 }
 
-const call = await this.messaging.placeCall('5511999998888@user', { video: false });
+const call = await this.messaging.placeCall('5511999998888@user');
 ```
 
-The call manager belongs to one socket and the adapter builds a new socket on every reconnect, so the adapter rebuilds the manager with it and re-emits its events: `incomingCall`, `missedCall`, `callEndedElsewhere` (another of the account's devices answered or declined), `groupCallNotice` and `voipError`. Listeners attached once keep working across reconnects; ask `getCallManager()` for the manager each time rather than keeping it. With `rejectCalls`, offers are declined through the call manager and `incomingCall` does not fire.
+`placeCall`, `placeGroupCall` and `offer.accept()` go through the limits and reject with `CallRefusedError` — `reason` is `off`, `limit` or `video` — when they do not allow the call. An offer that arrives with no room fires `callRefused` instead of `incomingCall`; nothing is done to it, so it keeps ringing on the account's other devices unless the handler calls `reject()`. The offer's ids are canonical, with the `baileys-voip` object on `raw`. `getCallManager()` reaches the manager itself for call links and the rest of its API — calls made on it directly skip the limits.
+
+The call manager belongs to one socket and the adapter builds a new socket on every reconnect, so the adapter rebuilds the manager with it and re-emits its events: `incomingCall`, `callRefused`, `missedCall`, `callEndedElsewhere` (another of the account's devices answered or declined), `groupCallNotice` and `voipError`. Listeners attached once keep working across reconnects; ask `getCallManager()` for the manager each time rather than keeping it. With `rejectCalls`, offers are declined and neither `incomingCall` nor `callRefused` fires.
+
+A linked device that answers calls competes with the phone for them. For a bot that takes calls as part of its job, link a separate account or device just for calls, ideally in its own process, so a busy call engine never delays the messaging clients.
+
+To hear the other side, subscribe to `call.receiver.subscribe()` without a jid: `call.peer` changes from the user to the device that answered, and a stream opened on the first one goes quiet when it does.
 
 FFmpeg on `PATH` is needed to play anything other than raw PCM, and FFmpeg with libx264 for video. The package is new upstream: expect rough edges.
+
+### Softphones and contact centres: the VoIP bridge
+
+`VoipBridgeService` hands a client's calls to an external program — a softphone in a browser tab, a contact-centre desktop, a recorder — which places and answers them and carries their audio and video, while the application keeps the WhatsApp connection. It is infrastructure, not a server: the application decides where programs connect, how they sign in and which number each one drives. Forty operators with a number each are forty clients, and the application routes each operator to theirs.
+
+```typescript
+import { VoipBridgeModule, VoipBridgeService } from '@nestwhats/platform-baileys';
+
+@WebSocketGateway({ path: '/phone' })
+export class PhoneGateway implements OnGatewayConnection {
+  constructor(private readonly calls: VoipBridgeService, private readonly auth: AuthService) {}
+
+  async handleConnection(socket: WebSocket, request: IncomingMessage) {
+    const operator = await this.auth.fromRequest(request);   // your sign-in
+    if (!operator) return socket.close(4001, 'Unauthorized');
+    const line = await this.calls.attach(socket, {
+      client: operator.number,                               // their own client
+      canRun: (command) => command.type !== 'call' || operator.mayDialOut,
+    });
+    line.on('callEnded', (call) => this.crm.logCall(operator, call));
+  }
+}
+```
+
+Import `VoipBridgeModule` next to `NestWhatsModule.forRoot`. `attach()` takes a `ws` WebSocket, as `@nestjs/platform-ws` gives one; `open()` takes any transport — `isOpen`, `sendText`, `sendBinary` — and the program's frames are handed to `line.receive()`. A line emits `callStarted` and `callEnded`, with the end reason and how much audio and video went each way, for history, billing or a CRM. The service re-emits them for every line, with the line as the second argument — `line.client` names the client — plus `lineOpened` and `lineClosed`, so one listener covers every operator:
+
+```typescript
+this.calls.on('callEnded', (call, line) => this.crm.logCall(line.client, call));
+```
+
+The program speaks a small protocol that names no platform:
+
+| Direction | Frames |
+|---|---|
+| Program → line | JSON commands: `call`, `accept`, `reject`, `hangup`, `mute`, `video`, `keyframe` |
+| Line → program | JSON events: `hello`, `incoming`, `call`, `state`, `speaking`, `videoRequest`, `keyframeNeeded`, `refused`, `missed`, `elsewhere`, `ok`, `error` |
+| Both ways | Binary media: an 8-byte header (kind, flags, stream, timestamp), then 16 kHz mono s16le PCM for audio or one H.264 Annex-B access unit for video |
+
+`BridgeCommand`, `BridgeEvent`, `encodeBridgeFrame` and `decodeBridgeFrame` are exported for programs written in TypeScript. A `call` command takes a phone number as typed (`+55 11 99999-8888`), checked with WhatsApp first, or an id.
+
+Every line of a client hears its incoming calls, and the first to accept takes the call; a call belongs to the line that placed or took it and is hung up when that line closes. Video passes through without being converted, so a line runs no FFmpeg; media a program cannot keep up with is dropped rather than queued as delay. Calls taken on a linked device do not appear in the phone's call history — WhatsApp does not sync them to it — so keep your own from `callEnded`. [Example 11](../../examples/11-baileys-softphone) is a contact centre with a sign-in, a call history and a softphone page that uses its API.
 
 ## 🔓 Raw access
 
