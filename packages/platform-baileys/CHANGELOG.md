@@ -1,6 +1,16 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [2.1.0](https://github.com/NedcloarBR/NestWhats/compare/platform-baileys-v2.0.0...platform-baileys-v2.1.0) - (2026-12-11)
+
+## Features
+
+- **platform-baileys:** Add a bridge for external call programs ([4b4fd3f](https://github.com/NedcloarBR/NestWhats/commit/4b4fd3f45c668e5797d89440fd36aecf0e8f0eee))
+- **platform-baileys:** Redesign calls with modes, limits and a toggle ([aea969d](https://github.com/NedcloarBR/NestWhats/commit/aea969dc3c3b040fc2fbcc5e717c9afac34fab7e))
+- **platform-baileys:** Add calls through the optional baileys-voip peer ([772fd27](https://github.com/NedcloarBR/NestWhats/commit/772fd2756e8bac712aa087e550945bad6bcda76c))
+- **platform-baileys:** Read catalogs, list communities, new polls ([17bca4a](https://github.com/NedcloarBR/NestWhats/commit/17bca4a3d58f6299d1a30cf3f3f47ddd6c76814a))
+- **platform-baileys:** Close sockets that stop responding ([e5dc96b](https://github.com/NedcloarBR/NestWhats/commit/e5dc96bdd843c9d752c2b0835c852df8d729a559))
+
 # [2.0.0](https://github.com/NedcloarBR/NestWhats/compare/platform-baileys-v1.1.0...platform-baileys-v2.0.0) - (2026-12-11)
 
 ## Features

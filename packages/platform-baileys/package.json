@@ -1,7 +1,7 @@
 {
 	"name": "@nestwhats/platform-baileys",
 	"description": "Baileys adapter for NestWhats",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"type": "module",
 	"author": {
 		"name": "Miguel Alexandre Uhlein",
