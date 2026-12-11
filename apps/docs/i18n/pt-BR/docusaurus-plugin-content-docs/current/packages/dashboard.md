@@ -47,6 +47,9 @@ de a página ficar perguntando.
 - **Capacidades**, recolhidas, mostrando o que o adapter sabe e não sabe fazer
 - **Prefixo**, editável, aplicado na próxima mensagem sem reconectar
 - **Bindings de webhook**, quando o pacote de webhook está instalado
+- **Chamadas**, para plataformas que as recebem: Off, Place calls ou Place and
+  answer. A mudança mantém os limites configurados no client, desliga as
+  chamadas em andamento e vale até a aplicação reiniciar
 - **Ações**: Restart, QR novo, Logout, e Pause para adapters que suportam —
   o Restart traz de volta um client pausado
 

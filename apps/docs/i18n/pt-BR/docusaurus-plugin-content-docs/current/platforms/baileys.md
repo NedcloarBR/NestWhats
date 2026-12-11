@@ -253,6 +253,146 @@ Uma mensagem recebida diz o que ela é, no `BaileysMessage`:
 `react()` e `delete(true)` num status de grupo mandam a flag que o WhatsApp
 exige para ele; uma resposta é uma mensagem de grupo comum citando ele.
 
+## Chamadas
+
+Chamadas de voz e vídeo passam pelo `baileys-voip`, um peer opcional que roda a
+pilha de chamadas do WhatsApp em WebAssembly:
+
+```bash npm2yarn
+npm install baileys-voip node-datachannel
+```
+
+Elas vêm desligadas, porque custam: o motor de chamadas roda na thread
+principal do processo, e enviar vídeo codifica no mesmo processo. O `voip`
+decide quanto disso um client assume.
+
+| `voip` | O que acontece |
+|---|---|
+| `false` / `'off'` | Sem chamadas. O padrão. |
+| `'outgoing'` | Só faz chamadas. O motor carrega com a primeira chamada e descarrega quando elas acabaram há `idleShutdownMs` (30s). As ofertas continuam tocando nos outros dispositivos da conta. |
+| `true` / `'full'` | Faz e atende chamadas. O motor roda enquanto o client está conectado, já que uma oferta só pode ser atendida por um motor que a viu chegar. |
+
+Um objeto define o modo e os limites:
+
+```typescript
+import { BaileysAdapterFactory, CallBudget } from '@nestwhats/platform-baileys';
+
+new BaileysAdapterFactory({
+  voip: {
+    mode: 'full',
+    maxConcurrentCalls: 1,          // por client, feitas e atendidas juntas
+    budget: new CallBudget(4),      // dividido entre todos os clients desta factory
+    maxCallDurationMs: 10 * 60_000,
+    video: false,                   // o padrão
+  },
+})
+```
+
+```typescript
+@BaileysOn('incomingCall')
+public async onCall(@Context() [, offer]: ContextOf<'incomingCall', BaileysEvents>) {
+  const call = await offer.accept();
+  // toque áudio com o createAudioPlayer do baileys-voip, grave com call.receiver
+}
+
+await this.baileys.placeCall('5511999998888@user', undefined, { client: 'support' });
+```
+
+`placeCall`, `placeGroupCall` e `offer.accept()` rejeitam com
+`CallRefusedError` — `reason` é `off`, `limit` ou `video` — quando as
+configurações não permitem a chamada. Uma oferta que chega sem espaço dispara
+`callRefused` em vez de `incomingCall` e fica intocada, então continua tocando
+no celular, a não ser que o handler a rejeite.
+
+`enableVoip`, `disableVoip` e `getVoipStatus` no `BaileysMessagingService`
+mudam e leem isso com o client rodando; mudar desliga as chamadas em andamento,
+e a mudança vale até a aplicação reiniciar. Um modo mantém os limites
+configurados no client; um objeto os substitui. A linha **Chamadas** do
+dashboard faz o mesmo. Um pacote faltando é avisado uma
+vez na inicialização e deixa as chamadas desligadas, em vez de falhar a cada
+reconexão.
+
+Clients virtuais, criados com a aplicação rodando, recebem e fazem chamadas
+como os declarados: herdam o `voip` da factory e são encontrados pelo nome. Um
+`voip` nas opções do próprio client substitui o da factory inteiro, então esse
+client fica fora do `CallBudget` da factory. Essas opções são salvas em JSON
+para o client voltar depois de reiniciar, então um `CallBudget` ou uma função
+em `manager` não sobrevive ali: deixe-os na factory e dê ao client virtual só
+valores simples (`mode`, `maxConcurrentCalls`, `maxCallDurationMs`, `video`,
+`idleShutdownMs`).
+
+:::tip Dê às chamadas um dispositivo próprio
+Um dispositivo vinculado que atende chamadas disputa elas com o celular. Para um
+bot cujo trabalho inclui chamadas, vincule uma conta separada só para isso, de
+preferência em outro processo, para um motor de chamadas ocupado nunca atrasar
+os clients de mensagem.
+:::
+
+Para ouvir o outro lado, use `call.receiver.subscribe()` sem jid: o
+`call.peer` muda do usuário para o aparelho que atendeu, e um stream aberto no
+primeiro fica mudo quando isso acontece.
+
+### Softphones e centrais de atendimento: a ponte de VoIP
+
+O `VoipBridgeService` entrega as chamadas de um client a um
+programa externo — um softphone numa aba do navegador, o sistema de uma central
+de atendimento — que faz e atende as chamadas e leva o áudio e o vídeo delas,
+enquanto a aplicação continua dona da conexão com o WhatsApp. É infraestrutura,
+não um servidor: a aplicação decide onde os programas conectam, como se
+autenticam e qual número cada um usa. Quarenta operadores com um número cada
+são quarenta clients.
+
+```typescript title="src/phone.gateway.ts"
+import { VoipBridgeService } from '@nestwhats/platform-baileys';
+
+@WebSocketGateway({ path: '/phone' })
+export class PhoneGateway implements OnGatewayConnection {
+  constructor(private readonly calls: VoipBridgeService, private readonly auth: AuthService) {}
+
+  async handleConnection(socket: WebSocket, request: IncomingMessage) {
+    const operator = await this.auth.fromRequest(request); // o seu login
+    if (!operator) return socket.close(4001, 'Unauthorized');
+    const line = await this.calls.attach(socket, {
+      client: operator.number, // o client do próprio operador
+      canRun: (command) => command.type !== 'call' || operator.mayDialOut,
+    });
+    line.on('callEnded', (call) => this.crm.logCall(operator, call));
+  }
+}
+```
+
+Importe o `VoipBridgeModule` ao lado do `NestWhatsModule.forRoot`. O
+`attach()` recebe um WebSocket do `ws`, como o `@nestjs/platform-ws` entrega; o
+`open()` aceita qualquer transporte, e os frames do programa são passados para
+`line.receive()`. Uma linha emite `callStarted` e `callEnded`, com o motivo do
+fim e quanto de mídia passou em cada sentido. O serviço reemite esses eventos de
+todas as linhas, com a linha como segundo argumento, além de `lineOpened` e
+`lineClosed`, então um só listener cobre todos os operadores:
+
+```typescript
+this.calls.on('callEnded', (call, line) => this.crm.logCall(line.client, call));
+```
+
+O programa fala um protocolo que não cita plataforma nenhuma:
+
+| Sentido | Frames |
+|---|---|
+| Programa → linha | Comandos JSON: `call`, `accept`, `reject`, `hangup`, `mute`, `video`, `keyframe` |
+| Linha → programa | Eventos JSON: `hello`, `incoming`, `call`, `state`, `speaking`, `videoRequest`, `keyframeNeeded`, `refused`, `missed`, `elsewhere`, `ok`, `error` |
+| Os dois | Mídia binária: um cabeçalho de 8 bytes (tipo, flags, stream, timestamp), depois PCM mono de 16 kHz para áudio ou uma unidade H.264 para vídeo |
+
+Toda linha de um client fica sabendo das chamadas recebidas, e a primeira a
+aceitar fica com a chamada; uma chamada é desligada quando a linha dona dela
+fecha. O vídeo passa sem conversão, então uma linha não roda FFmpeg.
+
+:::note As chamadas não entram no histórico do celular
+O WhatsApp não coloca no histórico de chamadas do celular as chamadas atendidas
+num dispositivo vinculado. Guarde o seu a partir do `callEnded`.
+:::
+
+O exemplo 11 do repositório é uma central de atendimento com login, histórico
+de chamadas e uma página de softphone que usa a API dela.
+
 ## Capacidades que só o Baileys tem
 
 O vocabulário de capacidades é aberto, então este pacote registra as dele em vez
