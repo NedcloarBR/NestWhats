@@ -784,9 +784,9 @@ export class BaileysAdapter
 	}
 
 	/**
-	 * A vote arrives encrypted against the poll it answers, so it can only be
-	 * read while that poll is still in the message cache — which is also what
-	 * lets Baileys decrypt it in the first place, through `getMessage`.
+	 * Baileys decrypts the vote with the poll's secret, which it keeps in the
+	 * auth store; counting it still needs the poll's options, so the vote is
+	 * reported only while the poll is in the message cache.
 	 */
 	private emitPollVote(
 		key: WAMessageKey,

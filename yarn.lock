@@ -5493,7 +5493,7 @@ __metadata:
     "@types/better-sqlite3": "npm:9.6.0"
     "@types/node": "npm:22.19.19"
     "@types/qrcode": "npm:^1.5.6"
-    "@whiskeysockets/baileys": "npm:7.1.1"
+    "@whiskeysockets/baileys": "npm:7.2.0"
     better-sqlite3: "npm:11.10.0"
     nestwhats: "workspace:*"
     qrcode: "npm:^1.5.4"
@@ -7572,27 +7572,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@whiskeysockets/baileys-core@npm:^0.6.0":
-  version: 0.6.0
-  resolution: "@whiskeysockets/baileys-core@npm:0.6.0"
-  checksum: 10c0/c98a785bb209c8716ad5eb51307c9bf823dc5ff32a7fdc2361821e89d1c24e7a8cfa31682e4d84e7456899edd7290aef844fc1cd32a9f1dd7b6772a6cd7faa31
-  languageName: node
-  linkType: hard
-
-"@whiskeysockets/baileys@npm:7.1.1":
-  version: 7.1.1
-  resolution: "@whiskeysockets/baileys@npm:7.1.1"
+"@whiskeysockets/baileys@npm:7.2.0":
+  version: 7.2.0
+  resolution: "@whiskeysockets/baileys@npm:7.2.0"
   dependencies:
     "@cacheable/node-cache": "npm:^1.4.0"
     "@hapi/boom": "npm:^9.1.3"
-    "@whiskeysockets/baileys-core": "npm:^0.6.0"
     async-mutex: "npm:^0.5.0"
-    libsignal: "npm:^7.0.0"
+    baileys-core: "npm:^0.6.1"
+    libsignal: "npm:^7.0.1"
     long: "npm:^5.2.3"
     lru-cache: "npm:^11.1.0"
     music-metadata: "npm:^11.16.0"
     pino: "npm:^9.6"
-    protococktail: "npm:^2.1029496320.0"
+    protococktail: "npm:^3.1057788672.0"
     ws: "npm:^8.21.0"
   peerDependencies:
     audio-decode: ^2.1.3
@@ -7611,7 +7604,7 @@ __metadata:
       optional: true
     sharp:
       optional: true
-  checksum: 10c0/fcc7233f41d83b5d695d87c3f5439828b2d7c35a8acfd432a28b7e5c366b508a575b369ec898944cfe0767b08abecd051421e88d603f249793249bae4dfd8417
+  checksum: 10c0/08a0b7f9095087bb10190f6f434c541659cdf438a4e2e61cc01a0d39eae27898ccbbe25355f2dfd76fca20ea65b3b12ecf66a5b761a8d8100c50f0125b456047
   languageName: node
   linkType: hard
 
@@ -8253,6 +8246,13 @@ __metadata:
   version: 2.0.2
   resolution: "bail@npm:2.0.2"
   checksum: 10c0/25cbea309ef6a1f56214187004e8f34014eb015713ea01fa5b9b7e9e776ca88d0fdffd64143ac42dc91966c915a4b7b683411b56e14929fad16153fc026ffb8b
+  languageName: node
+  linkType: hard
+
+"baileys-core@npm:^0.6.1":
+  version: 0.6.1
+  resolution: "baileys-core@npm:0.6.1"
+  checksum: 10c0/8dcab4ebb74760694866fe86250b47f23be8945beeb13811e56eaa878aa34408cd45111e5dbba9d99fb7e164b23ee51935c664e153965d7ad3ae297865516001
   languageName: node
   linkType: hard
 
@@ -13267,12 +13267,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"libsignal@npm:^7.0.0":
-  version: 7.0.0
-  resolution: "libsignal@npm:7.0.0"
+"libsignal@npm:^7.0.1":
+  version: 7.0.1
+  resolution: "libsignal@npm:7.0.1"
   dependencies:
-    "@whiskeysockets/baileys-core": "npm:^0.6.0"
-  checksum: 10c0/473842ba6157ad33a434a7060cd9146ee89b2dfe1682a5691d9371e120e2e95f3846ef106526375aae968d63452630e8faab2663f3604315b8e1900862c5ce08
+    baileys-core: "npm:^0.6.1"
+  checksum: 10c0/a6e5a93be6f5a39d7447ddb4c1b237194d5c6b15ba84461963f195414e82a0332fcb871b170f4daccdce92b0eafdd26766012c618afb019e659fdc6ca46651c8
   languageName: node
   linkType: hard
 
@@ -16974,13 +16974,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"protococktail@npm:^2.1029496320.0":
-  version: 2.1057646942.0
-  resolution: "protococktail@npm:2.1057646942.0"
+"protococktail@npm:^3.1057788672.0":
+  version: 3.1058029178.0
+  resolution: "protococktail@npm:3.1058029178.0"
   dependencies:
     long: "npm:^5.2.3"
     protobufjs: "npm:^7.6.5"
-  checksum: 10c0/da8c3f4792279d5fa352eab2dd58697960cc37aea2648a3cd1adf842ffa2c46ba051a5849b8c2cb07d98449bea3e290c18eb82cb1b1b8a5552d8c8a9b147dd84
+  checksum: 10c0/cf36d8c590d652163743f613a0a7ee5136dcdc250452a00b1523fef87e4c22c0d391b35dadc1627182f2d3740d18929a8132e4db5771b2fbd26e279326c10728
   languageName: node
   linkType: hard
 

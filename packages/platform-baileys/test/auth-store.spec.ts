@@ -76,6 +76,29 @@ describe.each(stores)("%s store", (_, makeStore) => {
 		await reopened.close();
 	});
 
+	it("lists the ids of message secrets, so a cleared chat can drop them", async () => {
+		const store = makeStore();
+		const session = await store.open("a");
+		const secret = { secret: new Uint8Array(32).fill(7), timestampS: 1 };
+		await session.state.keys.set({
+			"message-secret": { "chat:me:1": secret, "chat:me:2": secret },
+		});
+		const ids: string[] = [];
+		for await (const id of session.state.keys.listIds?.("message-secret") ??
+			[]) {
+			ids.push(id);
+		}
+		expect(ids.sort()).toEqual(["chat:me:1", "chat:me:2"]);
+		const { "chat:me:1": stored } = await session.state.keys.get(
+			"message-secret",
+			["chat:me:1"],
+		);
+		expect(
+			Buffer.from(stored?.secret ?? []).equals(Buffer.from(secret.secret)),
+		).toBe(true);
+		await session.close();
+	});
+
 	it("keeps sessions apart and forgets a removed one", async () => {
 		const store = makeStore();
 		const a = await store.open("a");
