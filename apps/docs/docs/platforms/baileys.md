@@ -251,6 +251,144 @@ A received message says what it is, on `BaileysMessage`:
 `react()` and `delete(true)` on a group status send the flag WhatsApp needs for
 it; a reply is an ordinary group message quoting it.
 
+## Calls
+
+Voice and video calls go through `baileys-voip`, an optional peer that runs
+WhatsApp's calling stack in WebAssembly:
+
+```bash npm2yarn
+npm install baileys-voip node-datachannel
+```
+
+They are off by default, because they cost: the call engine runs on the
+process's main thread, and sending video encodes it in the same process.
+`voip` decides how much of that a client takes on.
+
+| `voip` | What happens |
+|---|---|
+| `false` / `'off'` | No calls. The default. |
+| `'outgoing'` | Places calls only. The engine loads with the first call and unloads once calls have been over for `idleShutdownMs` (30s). Offers keep ringing on the account's other devices. |
+| `true` / `'full'` | Places and answers calls. The engine runs while the client is connected, since an offer can only be answered by an engine that saw it arrive. |
+
+An object sets the mode and the limits:
+
+```typescript
+import { BaileysAdapterFactory, CallBudget } from '@nestwhats/platform-baileys';
+
+new BaileysAdapterFactory({
+  voip: {
+    mode: 'full',
+    maxConcurrentCalls: 1,          // per client, placed and answered together
+    budget: new CallBudget(4),      // shared by every client of this factory
+    maxCallDurationMs: 10 * 60_000,
+    video: false,                   // the default
+  },
+})
+```
+
+```typescript
+@BaileysOn('incomingCall')
+public async onCall(@Context() [, offer]: ContextOf<'incomingCall', BaileysEvents>) {
+  const call = await offer.accept();
+  // play into it with baileys-voip's createAudioPlayer, record with call.receiver
+}
+
+await this.baileys.placeCall('5511999998888@user', undefined, { client: 'support' });
+```
+
+`placeCall`, `placeGroupCall` and `offer.accept()` reject with
+`CallRefusedError` — `reason` is `off`, `limit` or `video` — when the settings
+do not allow the call. An offer that arrives with no room fires `callRefused`
+instead of `incomingCall` and is left alone, so it keeps ringing on the phone
+unless the handler rejects it.
+
+`enableVoip`, `disableVoip` and `getVoipStatus` on `BaileysMessagingService`
+change and read this while the client runs; changing it hangs up calls in
+progress, and lasts until the application restarts. A mode keeps the limits
+the client was configured with; an object replaces them. The dashboard's
+**Calls** row does the same. A missing package is
+reported once at startup and leaves calls off, rather than failing on every
+reconnect.
+
+Virtual clients, created at runtime, take calls like declared ones: they
+inherit the factory's `voip` and are reached by name. A `voip` in the client's
+own options replaces the factory's whole, so that client is left out of the
+factory's `CallBudget`. Those options are saved as JSON to bring the client
+back after a restart, so a `CallBudget` or a function under `manager` does not
+survive there: keep them on the factory, and give a virtual client only plain
+values (`mode`, `maxConcurrentCalls`, `maxCallDurationMs`, `video`,
+`idleShutdownMs`).
+
+:::tip Give calls their own device
+A linked device that answers calls competes with the phone for them. For a bot
+whose job includes calls, link a separate account just for that, ideally in its
+own process, so a busy call engine never delays the messaging clients.
+:::
+
+To hear the other side, use `call.receiver.subscribe()` without a jid:
+`call.peer` changes from the user to the device that answered, and a stream
+opened on the first one goes quiet when it does.
+
+### Softphones and contact centres: the VoIP bridge
+
+`VoipBridgeService` hands a client's calls to an external
+program — a softphone in a browser tab, a contact-centre desktop — which places
+and answers them and carries their audio and video, while the application keeps
+the WhatsApp connection. It is infrastructure, not a server: the application
+decides where programs connect, how they sign in and which number each one
+drives. Forty operators with a number each are forty clients.
+
+```typescript title="src/phone.gateway.ts"
+import { VoipBridgeService } from '@nestwhats/platform-baileys';
+
+@WebSocketGateway({ path: '/phone' })
+export class PhoneGateway implements OnGatewayConnection {
+  constructor(private readonly calls: VoipBridgeService, private readonly auth: AuthService) {}
+
+  async handleConnection(socket: WebSocket, request: IncomingMessage) {
+    const operator = await this.auth.fromRequest(request); // your sign-in
+    if (!operator) return socket.close(4001, 'Unauthorized');
+    const line = await this.calls.attach(socket, {
+      client: operator.number, // their own client
+      canRun: (command) => command.type !== 'call' || operator.mayDialOut,
+    });
+    line.on('callEnded', (call) => this.crm.logCall(operator, call));
+  }
+}
+```
+
+Import `VoipBridgeModule` next to `NestWhatsModule.forRoot`. `attach()` takes a
+`ws` WebSocket, as `@nestjs/platform-ws` gives one; `open()` takes any
+transport, and the program's frames are handed to `line.receive()`. A line
+emits `callStarted` and `callEnded`, with the end reason and how much media went
+each way. The service re-emits them for every line, with the line as the second
+argument, plus `lineOpened` and `lineClosed`, so one listener covers every
+operator:
+
+```typescript
+this.calls.on('callEnded', (call, line) => this.crm.logCall(line.client, call));
+```
+
+The program speaks a protocol that names no platform:
+
+| Direction | Frames |
+|---|---|
+| Program → line | JSON commands: `call`, `accept`, `reject`, `hangup`, `mute`, `video`, `keyframe` |
+| Line → program | JSON events: `hello`, `incoming`, `call`, `state`, `speaking`, `videoRequest`, `keyframeNeeded`, `refused`, `missed`, `elsewhere`, `ok`, `error` |
+| Both ways | Binary media: an 8-byte header (kind, flags, stream, timestamp), then 16 kHz mono PCM for audio or one H.264 access unit for video |
+
+Every line of a client hears its incoming calls and the first to accept takes
+the call; a call is hung up when the line that owns it closes. Video passes
+through unconverted, so a line runs no FFmpeg.
+
+:::note Calls are not in the phone's history
+WhatsApp does not add calls taken on a linked device to the phone's call
+history. Keep your own from `callEnded`.
+:::
+
+Example 11 in the repository is a contact centre with a sign-in, a call history
+and a softphone page that uses its API.
+
 ## Capabilities only Baileys has
 
 The capability vocabulary is open, so this package registers its own rather than

@@ -10,6 +10,12 @@ import type {
 } from "../passkey/passkey-handshake.js";
 import type { BaileysInteractiveReply } from "../structures/interactive.js";
 import type { BaileysPollVote } from "../structures/poll.js";
+import type {
+	BaileysCallEndedElsewhere,
+	BaileysIncomingCall,
+	BaileysMissedCall,
+	GroupCallNotice,
+} from "../voip/index.js";
 
 /** One delimiter at a time, so `message-receipt.update` resolves in one spelling. */
 type CamelCase<
@@ -78,6 +84,25 @@ export interface BaileysAdapterOwnEvents {
 	 * arrives as `messageUpsert`; this is the same message, answer read out.
 	 */
 	interactiveReply: [reply: BaileysInteractiveReply];
+	/**
+	 * A call is ringing on this device, with `voip` in `full` mode and room
+	 * for it. `accept()` it to get the call, or `reject()` it on every device.
+	 */
+	incomingCall: [call: BaileysIncomingCall];
+	/**
+	 * A call rang while this client had no room for it — its
+	 * `maxConcurrentCalls` or the shared budget is full. Nothing is done to
+	 * it: it keeps ringing on the account's other devices unless rejected.
+	 */
+	callRefused: [call: BaileysIncomingCall];
+	/** A call stopped ringing before it was answered, with `voip` on. */
+	missedCall: [call: BaileysMissedCall];
+	/** Another of this account's devices answered or declined a call, with `voip` on. */
+	callEndedElsewhere: [call: BaileysCallEndedElsewhere];
+	/** A group call started in one of this account's groups without ringing it. */
+	groupCallNotice: [notice: GroupCallNotice];
+	/** Call handling failed in `baileys-voip`. Logged when nothing listens. */
+	voipError: [error: unknown];
 }
 
 /**

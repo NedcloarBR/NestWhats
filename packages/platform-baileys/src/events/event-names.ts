@@ -103,6 +103,12 @@ export const ADAPTER_OWN_EVENTS = [
 	"passkeyResult",
 	"pollVote",
 	"interactiveReply",
+	"incomingCall",
+	"callRefused",
+	"missedCall",
+	"callEndedElsewhere",
+	"groupCallNotice",
+	"voipError",
 ] as const;
 
 /**

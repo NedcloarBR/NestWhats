@@ -47,6 +47,9 @@ polling.
 - **Capabilities**, collapsed, showing what the adapter can and cannot do
 - **Prefix**, editable, applied on the next message with no reconnect
 - **Webhook bindings**, when the webhook package is installed
+- **Calls**, for platforms that take them: Off, Place calls, or Place and
+  answer. The change keeps the client's configured limits, hangs up calls in
+  progress and lasts until the application restarts
 - **Actions**: Restart, a fresh QR, Logout, and Pause for adapters that
   support it — Restart brings a paused client back
 

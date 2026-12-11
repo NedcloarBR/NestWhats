@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Softphone</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-state="offline">
+
+<svg hidden aria-hidden="true">
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-hangup" viewBox="0 0 24 24"><path transform="rotate(135 12 12)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></symbol>
+</svg>
+
+<div class="app">
+  <main class="phone">
+    <header class="phone-head">
+      <h1>Softphone</h1>
+      <p id="link" class="link">Offline</p>
+    </header>
+
+    <section class="display" aria-live="polite">
+      <p id="who" class="who">Not connected</p>
+      <p id="detail" class="detail">Sign in with your operator token.</p>
+      <div class="meters" aria-hidden="true">
+        <span class="meter"><span>You</span><span class="bar"><span id="micLevel"></span></span></span>
+        <span class="meter"><span>Them</span><span class="bar"><span id="peerLevel"></span></span></span>
+      </div>
+    </section>
+
+    <form id="login" class="controls" data-show="offline">
+      <label for="token">Operator token</label>
+      <div class="field">
+        <input id="token" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary">Sign in</button>
+      </div>
+    </form>
+
+    <form id="dial" class="controls" data-show="idle">
+      <label for="number">Phone number</label>
+      <input id="number" inputmode="tel" autocomplete="tel" placeholder="+55 11 99999-9999" required>
+      <div class="keys">
+        <button type="submit" class="round go" aria-label="Voice call" title="Voice call"><svg aria-hidden="true"><use href="#i-phone"/></svg></button>
+        <button type="button" id="videoCall" class="round go-soft" aria-label="Video call" title="Video call"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
+      </div>
+    </form>
+
+    <div class="controls" data-show="ringing">
+      <div class="keys">
+        <button type="button" id="decline" class="round stop" aria-label="Decline" title="Decline"><svg aria-hidden="true"><use href="#i-hangup"/></svg></button>
+        <button type="button" id="answer" class="round go" aria-label="Answer" title="Answer"><svg aria-hidden="true"><use href="#i-phone"/></svg></button>
+        <button type="button" id="answerVideo" class="round go-soft" aria-label="Answer with video" title="Answer with video"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
+      </div>
+    </div>
+
+    <div class="controls" data-show="calling active">
+      <div class="keys">
+        <button type="button" id="mute" class="round quiet" aria-pressed="false" aria-label="Mute" title="Mute"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <button type="button" id="camera" class="round quiet" aria-pressed="false" aria-label="Camera" title="Camera"><svg aria-hidden="true"><use href="#i-video"/></svg></button>
+        <button type="button" id="hangup" class="round stop" aria-label="Hang up" title="Hang up"><svg aria-hidden="true"><use href="#i-hangup"/></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <section class="history" data-show="idle ringing calling active" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">Recent calls</h2>
+    <p id="historyEmpty" class="history-empty">Calls you take or make show here.</p>
+    <ol id="history"></ol>
+  </section>
+
+  <section class="stage" data-remote="off" data-local="off" aria-label="Video">
+    <canvas id="remote" width="640" height="480"></canvas>
+    <video id="local" muted playsinline></video>
+    <p class="stage-empty">Their video shows here when they turn on a camera.</p>
+  </section>
+
+  <details class="activity">
+    <summary>Activity</summary>
+    <ol id="log"></ol>
+  </details>
+</div>
+</body>
+</html>

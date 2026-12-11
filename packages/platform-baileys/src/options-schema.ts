@@ -146,6 +146,28 @@ export const BAILEYS_OPTIONS_SCHEMA: AdapterOptionsSchema = [
 		advanced: true,
 	},
 	{
+		key: "voip",
+		label: "Voice and video calls",
+		type: "select",
+		default: "off",
+		choices: [
+			{ value: "off", label: "Off" },
+			{
+				value: "outgoing",
+				label: "Place calls",
+				description: "The call engine loads only around calls.",
+			},
+			{
+				value: "full",
+				label: "Place and answer calls",
+				description: "The call engine runs while the client is connected.",
+			},
+		],
+		description:
+			"Calls through baileys-voip, one at a time; limits and video are set in code. Needs baileys-voip and node-datachannel installed.",
+		advanced: true,
+	},
+	{
 		key: "autoImportGroupHistory",
 		label: "Import group history automatically",
 		type: "boolean",

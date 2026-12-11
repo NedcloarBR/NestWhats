@@ -38,6 +38,7 @@ npm start
 | [08-localization](./08-localization) | Replies in the language of whoever is writing |
 | [09-webhooks](./09-webhooks) | Listeners you bind and unbind at runtime, per client |
 | [10-baileys](./10-baileys) | Status, presence, communities and polls — what a socket reaches |
+| [11-baileys-softphone](./11-baileys-softphone) | A contact centre: operators with a number each, a sign-in, call history and a browser softphone |
 
 Read them in order and each one adds a single idea to the one before. Reach for
 a specific one and it stands alone.

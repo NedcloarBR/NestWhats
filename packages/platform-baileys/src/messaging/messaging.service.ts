@@ -6,6 +6,7 @@ import type {
 	WAMessage,
 	WASocket,
 } from "baileys";
+import type { Call, CallMediaOptions, GroupCallOptions } from "baileys-voip";
 import {
 	type MessagingOptions,
 	type NestWhatsMedia,
@@ -40,6 +41,11 @@ import {
 	sendReplyButtons,
 	toNativeJid,
 } from "../structures/index.js";
+import type {
+	BaileysVoipSetting,
+	BaileysVoipStatus,
+	CallManager,
+} from "../voip/index.js";
 
 /**
  * Options for {@link BaileysMessagingService.sendRaw}: the client to send
@@ -55,7 +61,7 @@ export interface RawSendOptions extends MessagingOptions {
  * Sending media, presence, read receipts, revokes and the social operations
  * are portable and live on `NestWhatsMessagingService`, which this extends —
  * use those unless you need something Baileys alone offers: HD media, albums,
- * image polls, buttons and lists, group statuses, group history,
+ * image polls, buttons and lists, group statuses, group history, calls,
  * asking for or sharing a phone number, LID lookups, or anything else
  * through `sendRaw`. It is also where a passkey
  * challenge is answered by client name, which is what an HTTP endpoint has.
@@ -343,5 +349,67 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			groupId,
 			enabled,
 		);
+	}
+
+	/**
+	 * The client's `baileys-voip` call manager, started if it was not. Calls
+	 * made on it directly skip the client's limits; `placeCall` keeps them.
+	 */
+	public getCallManager(options?: MessagingOptions): Promise<CallManager> {
+		return this.getBaileysAdapter(options?.client).getCallManager();
+	}
+
+	/**
+	 * Calls a contact, inside the client's call limits. Resolves once the
+	 * offer is out, with the call ringing; wait for it with
+	 * `entersState(call, CallStatus.Active, ms)` from `baileys-voip`. Rejects
+	 * with `CallRefusedError` when calls are off, full, or video is not allowed.
+	 */
+	public placeCall(
+		contactId: string,
+		callOptions?: CallMediaOptions,
+		options?: MessagingOptions,
+	): Promise<Call> {
+		return this.getBaileysAdapter(options?.client).placeCall(
+			contactId,
+			callOptions,
+		);
+	}
+
+	/**
+	 * Starts a group call: a group id rings every member, a list of contacts
+	 * rings them. Inside the client's call limits, like `placeCall`.
+	 */
+	public placeGroupCall(
+		targets: string | string[],
+		callOptions?: GroupCallOptions,
+		options?: MessagingOptions,
+	): Promise<Call> {
+		return this.getBaileysAdapter(options?.client).placeGroupCall(
+			targets,
+			callOptions,
+		);
+	}
+
+	/**
+	 * Turns calls on for a client, or changes their settings, without
+	 * restarting it. `true` or a mode keeps the client's configured limits;
+	 * an object replaces them. Rejects when `baileys-voip` is not installed.
+	 */
+	public enableVoip(
+		setting?: BaileysVoipSetting,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).enableVoip(setting);
+	}
+
+	/** Turns calls off for a client: hangs up and unloads the call engine. */
+	public disableVoip(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).disableVoip();
+	}
+
+	/** Where calls stand on a client: mode, engine loaded, calls in progress. */
+	public getVoipStatus(options?: MessagingOptions): BaileysVoipStatus {
+		return this.getBaileysAdapter(options?.client).voipStatus;
 	}
 }

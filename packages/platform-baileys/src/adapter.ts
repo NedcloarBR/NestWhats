@@ -96,6 +96,16 @@ import {
 	toSendContent,
 } from "./structures/index.js";
 import { TtlCache } from "./ttl-cache.js";
+import { VoipController } from "./voip/controller.js";
+import type {
+	BaileysIncomingCall,
+	BaileysVoipSetting,
+	BaileysVoipStatus,
+	Call,
+	CallManager,
+	CallMediaOptions,
+	GroupCallOptions,
+} from "./voip/index.js";
 
 /** {@link PostStatusOptions}, plus who to mention in the status. */
 export interface BaileysPostStatusOptions extends PostStatusOptions {
@@ -235,6 +245,17 @@ export interface BaileysAdapterOptions
 	 * votes.
 	 */
 	messageCacheMax?: number;
+	/**
+	 * Voice and video calls through `baileys-voip`, an optional peer: install
+	 * `baileys-voip` and `node-datachannel`. `true` or `'full'` answers and
+	 * places calls, `'outgoing'` only places them and loads the call engine
+	 * just around calls; an object sets the mode, the limits and the call
+	 * manager's own options. Off by default, and switchable at runtime with
+	 * `enableVoip()` and `disableVoip()`.
+	 *
+	 * Missing packages are reported once at startup and leave calls off.
+	 */
+	voip?: BaileysVoipSetting;
 }
 
 const DEFAULT_PASSKEY_TIMEOUT_MS = 60_000;
@@ -341,6 +362,7 @@ export class BaileysAdapter
 	private pairingRequested = false;
 	private version?: WAVersion;
 	private readonly health: SocketHealthCheck;
+	private readonly voip: VoipController;
 
 	/**
 	 * @param options - Baileys socket options, plus what this adapter adds.
@@ -381,6 +403,19 @@ export class BaileysAdapter
 			options.groupCache === false
 				? undefined
 				: new GroupMetadataCache(options.groupCacheTtlMs);
+		this.voip = new VoipController(
+			options.voip,
+			{
+				incomingCall: (call) => void this.onIncomingCall(call, "incomingCall"),
+				callRefused: (call) => void this.onIncomingCall(call, "callRefused"),
+				missedCall: (call) => this.emit("missedCall", call),
+				callEndedElsewhere: (call) => this.emit("callEndedElsewhere", call),
+				groupCallNotice: (notice) => this.emit("groupCallNotice", notice),
+				voipError: (error) => this.onVoipError(error),
+			},
+			this.logger,
+			this.label,
+		);
 	}
 
 	/** The socket exactly as Baileys built it, errors included. */
@@ -487,6 +522,7 @@ export class BaileysAdapter
 			groupCache: _groupCache,
 			groupCacheTtlMs: _groupCacheTtlMs,
 			messageCacheMax: _messageCacheMax,
+			voip: _voip,
 			rejectCalls,
 			healthCheckIntervalMs: _healthCheckIntervalMs,
 			...socketConfig
@@ -559,7 +595,10 @@ export class BaileysAdapter
 				const update = toNestWhatsCall(call);
 				if (update) this.emit("callUpdate", update);
 			}
-			if (rejectCalls) void this.rejectIncoming(calls);
+			// When the call engine answers offers, it owns them and declines them.
+			if (rejectCalls && !this.voip.answersOffers) {
+				void this.rejectIncoming(calls);
+			}
 		});
 
 		// A group whose membership or settings changed has a stale entry;
@@ -656,6 +695,7 @@ export class BaileysAdapter
 		);
 		for (const off of this.unbind) off();
 		this.unbind = [];
+		await this.voip.detach();
 		this.sock = undefined;
 		this.portableSock = undefined;
 		const auth = this.auth;
@@ -723,6 +763,10 @@ export class BaileysAdapter
 			// Repeats on every reconnect; the core suppresses the duplicate.
 			this.emitConnection({ status: ClientStatus.Ready });
 			this.health.start(sock.ws);
+			// Not before: call stanzas delivered while the socket is still
+			// logging in send the engine dialling relays through a host that
+			// reports itself disconnected, and every attempt fails.
+			this.voip.attach(sock);
 			void this.resubscribePresence();
 		} else if (connection === "close") {
 			this.health.stop();
@@ -1210,6 +1254,93 @@ export class BaileysAdapter
 		await this.socket.chatModify(
 			{ groupHistoryToggle: enabled },
 			toNativeJid(groupId),
+		);
+	}
+
+	/**
+	 * The `baileys-voip` call manager of the current socket, started if it
+	 * was not. It changes on every reconnect, so ask for it when you need it
+	 * rather than keeping it. Calls made on it directly skip this client's
+	 * limits; `placeCall` and `placeGroupCall` keep them.
+	 */
+	public getCallManager(): Promise<CallManager> {
+		return this.voip.current();
+	}
+
+	/** Calls a contact, inside this client's call limits. */
+	public placeCall(contactId: string, media?: CallMediaOptions): Promise<Call> {
+		return this.voip.place(
+			(manager) => manager.place(toNativeJid(contactId), media),
+			media,
+		);
+	}
+
+	/**
+	 * Starts a group call, inside this client's call limits: a group id rings
+	 * every member, a list of contacts rings them.
+	 */
+	public placeGroupCall(
+		targets: string | string[],
+		options?: GroupCallOptions,
+	): Promise<Call> {
+		const native = Array.isArray(targets)
+			? targets.map(toNativeJid)
+			: toNativeJid(targets);
+		const group = options?.group ? toNativeJid(options.group) : undefined;
+		return this.voip.place(
+			(manager) =>
+				manager.placeGroupCall(native, group ? { ...options, group } : options),
+			options,
+		);
+	}
+
+	/**
+	 * Turns calls on, or changes their settings, while the client runs. `true`
+	 * or a mode keeps the limits the client was configured with; an object
+	 * replaces them. Calls in progress are hung up first. Rejects when `baileys-voip` (or
+	 * `node-datachannel`, without a `dialRelay`) is not installed.
+	 */
+	public enableVoip(setting?: BaileysVoipSetting): Promise<void> {
+		return this.voip.enable(setting);
+	}
+
+	/** Turns calls off: hangs up and unloads the call engine. */
+	public disableVoip(): Promise<void> {
+		return this.voip.disable();
+	}
+
+	/** Where calls stand: mode, whether the engine is loaded, calls in progress. */
+	public get voipStatus(): BaileysVoipStatus {
+		return this.voip.status;
+	}
+
+	private async onIncomingCall(
+		call: BaileysIncomingCall,
+		event: "incomingCall" | "callRefused",
+	): Promise<void> {
+		if (!this.options.rejectCalls || this.isMe(call.raw.caller)) {
+			this.emit(event, call);
+			return;
+		}
+		try {
+			await call.reject();
+			this.logger.verbose(
+				`${this.label}Declined call ${call.id} from ${call.caller}`,
+			);
+		} catch (err: unknown) {
+			this.logger.warn(
+				`${this.label}Could not decline call ${call.id}: ${err instanceof Error ? err.message : String(err)}`,
+			);
+		}
+	}
+
+	private onVoipError(error: unknown): void {
+		if (this.listenerCount("voipError")) {
+			this.emit("voipError", error);
+			return;
+		}
+		this.logger.error(
+			`${this.label}Call handling failed: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 
