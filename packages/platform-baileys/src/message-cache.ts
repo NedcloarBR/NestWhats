@@ -64,6 +64,15 @@ export class MessageCache {
 		return stored.message ?? undefined;
 	}
 
+	/** Every remembered message of a chat, oldest first. */
+	public inChat(nativeJid: string): WAMessage[] {
+		const found: WAMessage[] = [];
+		for (const message of this.byId.values()) {
+			if (message.key.remoteJid === nativeJid) found.push(message);
+		}
+		return found;
+	}
+
 	/** The last message seen in a chat, whoever sent it. */
 	public lastMessage(nativeJid: string): WAMessage | undefined {
 		return this.lastByChat.get(nativeJid);

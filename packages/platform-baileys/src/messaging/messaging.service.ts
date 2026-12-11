@@ -2,23 +2,38 @@ import { Injectable } from "@nestjs/common";
 import type {
 	AnyMessageContent,
 	MiscMessageGenerationOptions,
+	SendGroupHistoryResult,
 	WAMessage,
 	WASocket,
 } from "@whiskeysockets/baileys";
 import {
 	type MessagingOptions,
 	type NestWhatsMedia,
+	type NestWhatsMessage,
+	type NestWhatsMessageContent,
 	NestWhatsMessagingService,
 } from "nestwhats";
-import type { BaileysAdapter } from "../adapter.js";
+import type {
+	BaileysAdapter,
+	BaileysPostStatusOptions,
+	GroupHistoryOptions,
+} from "../adapter.js";
 import type { WebAuthnAssertion } from "../passkey/index.js";
 import {
 	type BaileysMessage,
+	type GroupStatusOptions,
 	type ImagePoll,
+	type InteractiveMessageOptions,
+	type ListOptions,
+	postGroupStatus,
+	type ReplyButtonsOptions,
 	sendAlbum,
 	sendAndWrap,
 	sendHdMedia,
 	sendImagePoll,
+	sendInteractive,
+	sendList,
+	sendReplyButtons,
 	toNativeJid,
 } from "../structures/index.js";
 
@@ -36,8 +51,9 @@ export interface RawSendOptions extends MessagingOptions {
  * Sending media, presence, read receipts, revokes and the social operations
  * are portable and live on `NestWhatsMessagingService`, which this extends —
  * use those unless you need something Baileys alone offers: HD media, albums,
- * image polls, asking for or sharing a phone number, LID lookups, or anything
- * else through `sendRaw`. It is also where a passkey
+ * image polls, buttons and lists, group statuses, group history,
+ * asking for or sharing a phone number, LID lookups, or anything else
+ * through `sendRaw`. It is also where a passkey
  * challenge is answered by client name, which is what an HTTP endpoint has.
  */
 @Injectable()
@@ -179,5 +195,120 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		options?: MessagingOptions,
 	): Promise<string | undefined> {
 		return this.getBaileysAdapter(options?.client).getLid(contactId);
+	}
+
+	/**
+	 * A status, with up to five contacts or groups mentioned in it through
+	 * `statusOptions.mentions`.
+	 */
+	public override postStatus(
+		content: NestWhatsMessageContent,
+		statusOptions?: BaileysPostStatusOptions,
+		options?: MessagingOptions,
+	): Promise<NestWhatsMessage> {
+		return super.postStatus(content, statusOptions, options);
+	}
+
+	/** Native flow buttons or a carousel. See {@link sendInteractive}. */
+	public sendInteractive(
+		chatId: string,
+		interactive: InteractiveMessageOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendInteractive(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			interactive,
+		);
+	}
+
+	/** A single-select list. Answers arrive as `interactiveReply`. */
+	public sendList(
+		chatId: string,
+		list: ListOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendList(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			list,
+		);
+	}
+
+	/** The older reply buttons. Answers arrive as `interactiveReply`. */
+	public sendReplyButtons(
+		chatId: string,
+		replyButtons: ReplyButtonsOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendReplyButtons(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			replyButtons,
+		);
+	}
+
+	/**
+	 * A status only the group's members see. React to or delete it through
+	 * the returned message; see {@link postGroupStatus}.
+	 */
+	public postGroupStatus(
+		groupId: string,
+		content: NestWhatsMessageContent,
+		statusOptions?: GroupStatusOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return postGroupStatus(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(groupId),
+			content,
+			statusOptions,
+		);
+	}
+
+	/** Sends the group's recent messages to new members. See {@link BaileysAdapter.sendGroupHistory}. */
+	public sendGroupHistory(
+		groupId: string,
+		receivers: string[],
+		historyOptions?: GroupHistoryOptions,
+		options?: MessagingOptions,
+	): Promise<SendGroupHistoryResult> {
+		return this.getBaileysAdapter(options?.client).sendGroupHistory(
+			groupId,
+			receivers,
+			historyOptions,
+		);
+	}
+
+	/** Imports a history bundle another member sent; the messages arrive as `messagingHistorySet`. */
+	public importGroupHistory(
+		message: BaileysMessage,
+		options?: MessagingOptions,
+	): Promise<WAMessage[]> {
+		return this.getBaileysAdapter(options?.client).importGroupHistory(message);
+	}
+
+	/** Who may send the group's history to new members. */
+	public setGroupHistoryShareMode(
+		groupId: string,
+		mode: "admin_share" | "all_member_share",
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setGroupHistoryShareMode(
+			groupId,
+			mode,
+		);
+	}
+
+	/** Whether to offer the recent messages when this account adds someone. */
+	public setGroupHistoryToggle(
+		groupId: string,
+		enabled: boolean,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setGroupHistoryToggle(
+			groupId,
+			enabled,
+		);
 	}
 }

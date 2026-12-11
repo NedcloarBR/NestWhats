@@ -11,6 +11,8 @@ import {
 	type GroupMetadata,
 	getAggregateVotesInPollMessage,
 	getContentType,
+	getInteractiveResponse,
+	isGroupStatusMessage,
 	isJidGroup,
 	isJidNewsletter,
 	isLidUser,
@@ -20,6 +22,8 @@ import {
 	makeWASocket,
 	normalizeMessageContent,
 	proto,
+	type SendGroupHistoryOptions,
+	type SendGroupHistoryResult,
 	type SocketConfig,
 	type WAMessage,
 	type WAMessageKey,
@@ -74,6 +78,7 @@ import { withPortableErrors } from "./portable-errors.js";
 import {
 	BaileysChat,
 	BaileysContact,
+	type BaileysInteractiveReply,
 	type BaileysLogger,
 	BaileysMessage,
 	BaileysNewsletter,
@@ -87,6 +92,25 @@ import {
 	toSendContent,
 } from "./structures/index.js";
 import { TtlCache } from "./ttl-cache.js";
+
+/** {@link PostStatusOptions}, plus who to mention in the status. */
+export interface BaileysPostStatusOptions extends PostStatusOptions {
+	/**
+	 * Up to five contacts or groups to mention. Each gets a notice pointing at
+	 * the status; it does not change who can see it, which is `audience`.
+	 */
+	mentions?: string[];
+}
+
+/** {@link SendGroupHistoryOptions}, plus the messages to choose from. */
+export interface GroupHistoryOptions extends SendGroupHistoryOptions {
+	/**
+	 * The group's messages to pick from. Defaults to the ones this client
+	 * remembers (see `messageCacheMax`); Baileys keeps no store, so pass your
+	 * own for anything older than this connection.
+	 */
+	messages?: WAMessage[];
+}
 
 /**
  * Everything Baileys' own `SocketConfig` accepts — `syncFullHistory`,
@@ -753,7 +777,15 @@ export class BaileysAdapter
 			) {
 				continue;
 			}
-			this.emit("messageUpsert", new BaileysMessage(message, this));
+			const wrapped = new BaileysMessage(message, this);
+			this.emit("messageUpsert", wrapped);
+			const response = getInteractiveResponse(message);
+			if (response) {
+				this.emit("interactiveReply", {
+					response,
+					message: wrapped,
+				} satisfies BaileysInteractiveReply);
+			}
 		}
 	}
 
@@ -1073,13 +1105,76 @@ export class BaileysAdapter
 	}
 
 	public async revokeMessage(messageId: string): Promise<void> {
-		const key = this.messages.key(messageId);
+		const message = this.messages.get(messageId);
+		const key = message?.key;
 		if (!key?.remoteJid) {
 			throw new Error(
 				`[NestWhats] Message ${messageId} is not known to this client — Baileys keeps no store, so only messages seen since it connected can be revoked by id. Use message.delete(true) on the message itself instead.`,
 			);
 		}
-		await this.socket.sendMessage(key.remoteJid, { delete: key });
+		await this.socket.sendMessage(
+			key.remoteJid,
+			{ delete: key },
+			message && isGroupStatusMessage(message)
+				? { groupStatus: true }
+				: undefined,
+		);
+	}
+
+	/**
+	 * Sends a group's recent messages to members who joined after them —
+	 * WhatsApp's "Send message history". Baileys picks what WhatsApp would
+	 * share (the last 30 days, at most 100, supported kinds only) and sends
+	 * the bundle to `receivers` alone. Admins can always send it; members only
+	 * when the group's share mode is `all_member_share`.
+	 *
+	 * Nothing remembers who already got it: keep track of that yourself, or a
+	 * second call sends it again.
+	 */
+	public sendGroupHistory(
+		groupId: string,
+		receivers: string[],
+		options: GroupHistoryOptions = {},
+	): Promise<SendGroupHistoryResult> {
+		const { messages, ...sendOptions } = options;
+		const jid = toNativeJid(groupId);
+		return this.socket.sendGroupHistory(
+			jid,
+			receivers.map(toNativeJid),
+			messages ?? this.messages.inChat(jid),
+			sendOptions,
+		);
+	}
+
+	/**
+	 * Imports a history bundle another member sent this account. The messages
+	 * arrive through `messagingHistorySet`. Set `autoImportGroupHistory` in
+	 * the options to import every bundle without calling this.
+	 */
+	public importGroupHistory(message: BaileysMessage): Promise<WAMessage[]> {
+		return this.socket.importGroupHistoryBundle(message.raw);
+	}
+
+	/** Who may send a group's history to new members: admins only, or everyone. */
+	public async setGroupHistoryShareMode(
+		groupId: string,
+		mode: "admin_share" | "all_member_share",
+	): Promise<void> {
+		await this.socket.groupMemberShareHistoryMode(toNativeJid(groupId), mode);
+	}
+
+	/**
+	 * This account's preference, synced across its devices, for offering the
+	 * recent messages when it adds someone to the group.
+	 */
+	public async setGroupHistoryToggle(
+		groupId: string,
+		enabled: boolean,
+	): Promise<void> {
+		await this.socket.chatModify(
+			{ groupHistoryToggle: enabled },
+			toNativeJid(groupId),
+		);
 	}
 
 	/**
@@ -1237,7 +1332,7 @@ export class BaileysAdapter
 
 	public async postStatus(
 		content: NestWhatsMessageContent,
-		options?: PostStatusOptions,
+		options?: BaileysPostStatusOptions,
 	): Promise<BaileysMessage> {
 		// WhatsApp needs to be told who a status is encrypted for; without a
 		// list it reaches nobody, which looks like a silent success.
@@ -1249,6 +1344,7 @@ export class BaileysAdapter
 		return sendAndWrap(this, "status@broadcast", toSendContent(content), {
 			statusJidList: options.audience.map(toNativeJid),
 			broadcast: true,
+			statusMentions: options.mentions?.map(toNativeJid),
 		});
 	}
 

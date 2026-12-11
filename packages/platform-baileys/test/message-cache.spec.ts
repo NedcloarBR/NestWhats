@@ -28,3 +28,16 @@ describe("MessageCache.content", () => {
 		});
 	});
 });
+
+describe("MessageCache.inChat", () => {
+	it("lists one chat's messages, oldest first", () => {
+		const cache = new MessageCache();
+		const other = "120363000000000000@g.us";
+		cache.remember(message("a", false));
+		cache.remember({ key: { id: "x", remoteJid: other }, message: {} });
+		cache.remember(message("b", true));
+		expect(
+			cache.inChat("5511999998888@s.whatsapp.net").map((m) => m.key.id),
+		).toEqual(["a", "b"]);
+	});
+});

@@ -88,6 +88,7 @@ What Baileys has that the core has no name for is added to the vocabulary rather
 | `previewInvite` | `getInviteInfo(inviteCode)` | What a group looks like from outside, before joining. |
 | `setDisappearing` | `setDefaultDisappearing(seconds)` | The account's default disappearing timer for new chats. |
 | `rejectCall` | `rejectCall(callId, callerId)` | Declines an incoming call, with the id from the `call` event. The `rejectCalls` option does it for every call automatically. |
+| `groupHistory` | `sendGroupHistory(groupId, receivers, options)` | Sends a group's recent messages to members who joined after them. |
 | `readPrivacy` | `getPrivacySettings()` | The account's privacy settings — last seen, online, profile picture, about, status, read receipts, group add, calls, messages — as `BaileysPrivacySettings`. |
 | `setPrivacy` | `setPrivacySettings(partial)` | Changes any of them; the rest are left alone. The values are WhatsApp's own: `all`, `contacts`, `contact_blacklist`, `none`, and per-setting variants. |
 
@@ -207,7 +208,9 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 | `chatStoreMax` | `number` | `1000` | How many chats to keep; least recently active dropped first. |
 | `groupCache` | `boolean` | `true` | Cache group participant lists between sends. |
 | `groupCacheTtlMs` | `number` | `300000` | How long a cached participant list stays good. |
-| `messageCacheMax` | `number` | `2000` | How many messages to remember for resends, revokes, markers and poll votes. |
+| `messageCacheMax` | `number` | `2000` | How many messages to remember for resends, revokes, markers and poll votes. Also what `sendGroupHistory` picks from by default. |
+
+Baileys' own options that matter for 7.2's features pass straight through: `autoImportGroupHistory` imports every group history bundle sent to this account, `recentMessageCache` sizes the cache that answers retry receipts, and `mediaUploadTimeoutMs` (in `sendRaw`'s `sendOptions`) gives up on an upload host after that long without progress.
 
 `auth` and `browser` are the adapter's to build and cannot be passed. `BaileysAdapterFactory` takes all of the above plus `id`, which names the factory (default `baileys`); give a second factory its own id to register the same platform twice with different configuration.
 
@@ -377,7 +380,11 @@ Two native events are **not** forwarded under their own name, because their Nest
 
 `call` is emitted and typed through `@BaileysOn`, but left out of the global `@On` augmentation: the whatsapp-web.js package declares an event of the same name with its own payload, and two augmentations disagreeing on one property would be a compile error in any application that installs both platforms.
 
-Adapter-only events, from no Baileys event: `passkeyChallenge`, `passkeyResult`, and `pollVote` — WhatsApp encrypts each vote against the poll it answers, so the adapter decrypts it and reports the whole tally, which only works while that poll is still in the message cache.
+Adapter-only events, from no Baileys event:
+
+- `passkeyChallenge` and `passkeyResult`, for pairing by passkey.
+- `pollVote` — the whole tally after a vote, which needs the poll's options, so it fires only while that poll is still in the message cache.
+- `interactiveReply` — `{ response, message }` when someone taps a button, a list row or a native flow. The reply is also an ordinary `messageUpsert`; `response` is Baileys' one shape for every kind of answer.
 
 Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`.
 
@@ -416,6 +423,13 @@ export class StoryService {
 | `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy. Both images or both videos; making the smaller one is up to you. |
 | `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album. Returns the album message, then each item. |
 | `sendImagePoll(chatId, { name, options: [{ name, image }] })` | A poll whose options are pictures. Votes arrive as `pollVote`. |
+| `sendInteractive(chatId, { body, nativeFlow \| carousel })` | Native flow buttons — quick replies (up to 10) or call-to-action buttons (up to 3), never both — or a carousel of cards. |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or the older reply buttons. |
+| `postStatus(content, { audience, mentions })` | A status, mentioning up to five contacts or groups; each gets a notice pointing at it. |
+| `postGroupStatus(groupId, content, { backgroundColor, font })` | A status only the group's members see. React to or delete it through the returned message. |
+| `sendGroupHistory(groupId, receivers, options)` | Sends the group's recent messages to new members. Picks from the remembered messages unless `messages` is passed. |
+| `importGroupHistory(message)` | Imports a history bundle another member sent; the messages arrive as `messagingHistorySet`. |
+| `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may send the group's history, and this account's preference for offering it when adding someone. |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
@@ -424,6 +438,11 @@ export class StoryService {
 await this.messaging.sendAlbum(chatId, [beach, sunset, clip], { client: 'personal' });
 await this.messaging.sendRaw(chatId, { poll: { name: 'Almoço?', values: ['Sim', 'Não'] } });
 ```
+
+> [!WARNING]
+> WhatsApp built buttons and lists for business accounts. WhatsApp Web renders them from any sender, but the phone apps may disable or hide them — iOS in particular — so test with the clients your users have. Templates are not offered: WhatsApp shows them only from the Business API.
+
+Received messages say what they are: `isGroupStatus` and `statusKind` (`personal`, `group` or `channel`) for statuses — `isStatus` is true for group statuses too —, `interactiveResponse` for answers to buttons and lists, `statusMention` when someone mentioned this chat in their status, and `isGroupHistoryBundle` for a history bundle to import. `react()` and `delete(true)` on a group status send the flag WhatsApp needs; a reply is an ordinary group message quoting it.
 
 > [!NOTE]
 > Baileys no longer installs `sharp`. Without it or `jimp`, images and videos are sent without a thumbnail; the adapter warns once at startup when neither is installed.

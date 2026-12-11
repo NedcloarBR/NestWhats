@@ -1,5 +1,7 @@
 export * from "./chat.js";
 export * from "./contact.js";
+export * from "./group-status.js";
+export * from "./interactive.js";
 export * from "./jid.js";
 export * from "./media.js";
 export * from "./message.js";

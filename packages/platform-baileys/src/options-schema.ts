@@ -137,6 +137,15 @@ export const BAILEYS_OPTIONS_SCHEMA: AdapterOptionsSchema = [
 			"Hang up on every call as it arrives. The call event still fires.",
 	},
 	{
+		key: "autoImportGroupHistory",
+		label: "Import group history automatically",
+		type: "boolean",
+		default: false,
+		description:
+			"When another member sends this account a group's recent messages, import them without being asked.",
+		advanced: true,
+	},
+	{
 		key: "printAuthData",
 		label: "Print auth data in the terminal",
 		type: "boolean",
