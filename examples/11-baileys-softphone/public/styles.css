@@ -1,0 +1,461 @@
+:root {
+	--paper: #eef1f3;
+	--panel: #ffffff;
+	--ink: #17232e;
+	--muted: #5e6b76;
+	--line: #cbd3d9;
+	--go: #1f8a5b;
+	--go-soft: #d8efe4;
+	--stop: #c8432f;
+	--ring: #b7791f;
+	--focus: #2f6fd0;
+	color-scheme: light;
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	font-size: 16px;
+	line-height: 1.45;
+	color: var(--ink);
+	background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--paper: #172129;
+		--panel: #1f2c36;
+		--ink: #e6ecf0;
+		--muted: #9aa8b3;
+		--line: #34444f;
+		--go: #34a874;
+		--go-soft: #1f3b30;
+		--stop: #e0614c;
+		--ring: #d79a3a;
+		--focus: #79a8ff;
+		color-scheme: dark;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+}
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.app {
+	display: grid;
+	grid-template-columns: minmax(0, 380px);
+	grid-template-areas: "phone" "history" "activity";
+	justify-content: center;
+	gap: 1.5rem;
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 2rem 1.25rem;
+}
+
+/* The stage takes room only once there is video to show. */
+.app:has(.stage:is([data-remote="on"], [data-local="on"])) {
+	grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+	grid-template-areas: "phone stage" "history stage" "activity activity";
+	grid-template-rows: auto 1fr auto;
+	justify-content: stretch;
+}
+
+/* The handset: a display on top, the keys for the current state below. */
+
+.phone {
+	grid-area: phone;
+	align-self: start;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 22px;
+	padding: 1.25rem;
+}
+
+.phone-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 1rem;
+}
+
+h1 {
+	font-size: 1.125rem;
+	font-weight: 650;
+	margin: 0;
+}
+
+.link {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var(--muted);
+}
+.link::before {
+	content: "";
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-right: 0.4rem;
+	border-radius: 50%;
+	background: var(--line);
+	vertical-align: 0.05em;
+}
+body:not([data-state="offline"]) .link::before {
+	background: var(--go);
+}
+
+.display {
+	border-radius: 14px;
+	background: var(--paper);
+	padding: 1.25rem 1rem 1rem;
+	text-align: center;
+	transition: box-shadow 0.3s;
+}
+
+.who {
+	margin: 0;
+	font-size: 1.75rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.detail {
+	margin: 0.25rem 0 0;
+	min-height: 1.45em;
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Ringing is the one moment the page moves on its own. */
+body[data-state="ringing"] .display {
+	animation: ring 1.4s ease-in-out infinite;
+}
+@keyframes ring {
+	0%,
+	100% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 55%, transparent);
+	}
+	50% {
+		box-shadow: 0 0 0 10px color-mix(in srgb, var(--ring) 0%, transparent);
+	}
+}
+body[data-state="ringing"] .detail {
+	color: var(--ring);
+	font-weight: 600;
+}
+
+.meters {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.75rem;
+	margin-top: 1rem;
+	font-size: 0.8125rem;
+	color: var(--muted);
+}
+body:not([data-state="active"]) .meters {
+	display: none;
+}
+.meter {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.bar {
+	flex: 1;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--line);
+	overflow: hidden;
+}
+.bar > span {
+	display: block;
+	height: 100%;
+	width: 100%;
+	background: var(--go);
+	transform-origin: left;
+	transform: scaleX(0);
+	transition: transform 0.1s linear;
+}
+
+/* Only the controls for the current state are shown. */
+
+[data-show] {
+	display: none;
+}
+body[data-state="offline"] [data-show~="offline"],
+body[data-state="idle"] [data-show~="idle"],
+body[data-state="ringing"] [data-show~="ringing"],
+body[data-state="calling"] [data-show~="calling"],
+body[data-state="active"] [data-show~="active"] {
+	display: block;
+}
+
+.controls {
+	margin-top: 1.25rem;
+}
+.controls label {
+	display: block;
+	font-size: 0.875rem;
+	color: var(--muted);
+	margin-bottom: 0.35rem;
+}
+
+input {
+	width: 100%;
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--panel);
+}
+#number {
+	font-size: 1.25rem;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.field {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.primary {
+	flex: none;
+	padding: 0.65rem 1rem;
+	border: 0;
+	border-radius: 10px;
+	background: var(--ink);
+	color: var(--panel);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.keys {
+	display: flex;
+	justify-content: center;
+	gap: 1.25rem;
+	margin-top: 1rem;
+}
+
+.round {
+	display: grid;
+	place-items: center;
+	width: 3.5rem;
+	height: 3.5rem;
+	border-radius: 50%;
+	border: 0;
+	cursor: pointer;
+	transition:
+		transform 0.12s,
+		background-color 0.15s;
+}
+.round[hidden] {
+	display: none;
+}
+.round:active {
+	transform: scale(0.94);
+}
+.round:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.round svg {
+	width: 1.4rem;
+	height: 1.4rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.go {
+	background: var(--go);
+	color: #fff;
+}
+.go-soft {
+	background: var(--go-soft);
+	color: var(--go);
+}
+.stop {
+	background: var(--stop);
+	color: #fff;
+}
+.quiet {
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
+}
+.quiet[aria-pressed="true"] {
+	background: var(--ink);
+	color: var(--panel);
+	border-color: var(--ink);
+}
+#mute[aria-pressed="true"] svg {
+	stroke-dasharray: 2 2;
+}
+
+/* Video: the other side fills the stage, yours sits in a corner. */
+
+.stage {
+	grid-area: stage;
+	position: relative;
+	min-height: 360px;
+	border-radius: 22px;
+	background: #0d1419;
+	overflow: hidden;
+	display: none;
+	place-items: center;
+}
+.stage:is([data-remote="on"], [data-local="on"]) {
+	display: grid;
+}
+#remote {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+.stage[data-remote="off"] #remote {
+	display: none;
+}
+#local {
+	position: absolute;
+	right: 1rem;
+	bottom: 1rem;
+	width: 28%;
+	max-width: 200px;
+	border-radius: 12px;
+	border: 2px solid rgb(255 255 255 / 0.7);
+	transform: scaleX(-1);
+}
+.stage[data-local="off"] #local {
+	display: none;
+}
+.stage-empty {
+	color: #9aa8b3;
+	max-width: 28ch;
+	text-align: center;
+	margin: 0;
+	padding: 1rem;
+}
+.stage:not([data-remote="off"]) .stage-empty {
+	display: none;
+}
+
+/* The backend's record of this operator's calls. */
+
+.history {
+	grid-area: history;
+	align-self: start;
+	padding: 0 0.25rem;
+}
+.history h2 {
+	font-size: 0.9375rem;
+	font-weight: 650;
+	margin: 0 0 0.5rem;
+}
+.history-empty {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+#history {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+#history li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "who when" "what when";
+	column-gap: 1rem;
+	padding: 0.55rem 0;
+	border-top: 1px solid var(--line);
+}
+.history-who {
+	grid-area: who;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.history-what {
+	grid-area: what;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+#history li[data-direction="incoming"] .history-what::before {
+	content: "↙ ";
+	color: var(--go);
+}
+#history li[data-direction="outgoing"] .history-what::before {
+	content: "↗ ";
+	color: var(--muted);
+}
+#history time {
+	grid-area: when;
+	align-self: center;
+	color: var(--muted);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.activity {
+	grid-area: activity;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+.activity summary {
+	cursor: pointer;
+	width: max-content;
+}
+#log {
+	list-style: none;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	max-height: 14rem;
+	overflow: auto;
+}
+#log li {
+	padding: 0.2rem 0;
+	border-top: 1px solid var(--line);
+}
+#log time {
+	font-variant-numeric: tabular-nums;
+	margin-right: 0.6rem;
+}
+
+@media (max-width: 760px) {
+	.app,
+	.app:has(.stage:is([data-remote="on"], [data-local="on"])) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "phone" "stage" "history" "activity";
+		grid-template-rows: none;
+		padding: 1rem;
+	}
+	.stage {
+		min-height: 240px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.display,
+	.round,
+	.bar > span {
+		transition: none;
+	}
+	body[data-state="ringing"] .display {
+		animation: none;
+		box-shadow: 0 0 0 3px var(--ring);
+	}
+}

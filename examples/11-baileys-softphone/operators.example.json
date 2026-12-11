@@ -1,0 +1,8 @@
+[
+	{
+		"name": "Ana",
+		"client": "line-1",
+		"token": "replace-with-a-long-random-token"
+	},
+	{ "name": "Bruno", "client": "line-2", "token": "replace-with-another-one" }
+]
