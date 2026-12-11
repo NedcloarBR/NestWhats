@@ -96,12 +96,16 @@ import {
 	toSendContent,
 } from "./structures/index.js";
 import { TtlCache } from "./ttl-cache.js";
-import {
-	type BaileysVoipOptions,
-	type CallManager,
-	type IncomingCall,
-	VoipBridge,
-} from "./voip.js";
+import { VoipController } from "./voip/controller.js";
+import type {
+	BaileysIncomingCall,
+	BaileysVoipSetting,
+	BaileysVoipStatus,
+	Call,
+	CallManager,
+	CallMediaOptions,
+	GroupCallOptions,
+} from "./voip/index.js";
 
 /** {@link PostStatusOptions}, plus who to mention in the status. */
 export interface BaileysPostStatusOptions extends PostStatusOptions {
@@ -242,16 +246,16 @@ export interface BaileysAdapterOptions
 	 */
 	messageCacheMax?: number;
 	/**
-	 * Place and answer voice and video calls through `baileys-voip`, an
-	 * optional peer: install `baileys-voip` and `node-datachannel`. `true`
-	 * uses its defaults;
-	 * an object is passed to its call manager.
+	 * Voice and video calls through `baileys-voip`, an optional peer: install
+	 * `baileys-voip` and `node-datachannel`. `true` or `'full'` answers and
+	 * places calls, `'outgoing'` only places them and loads the call engine
+	 * just around calls; an object sets the mode, the limits and the call
+	 * manager's own options. Off by default, and switchable at runtime with
+	 * `enableVoip()` and `disableVoip()`.
 	 *
-	 * Incoming calls then arrive as `incomingCall`, to `accept()` or
-	 * `reject()`, and `getCallManager()` places them. With `rejectCalls` the
-	 * offer is declined through the call manager instead.
+	 * Missing packages are reported once at startup and leave calls off.
 	 */
-	voip?: boolean | BaileysVoipOptions;
+	voip?: BaileysVoipSetting;
 }
 
 const DEFAULT_PASSKEY_TIMEOUT_MS = 60_000;
@@ -358,7 +362,7 @@ export class BaileysAdapter
 	private pairingRequested = false;
 	private version?: WAVersion;
 	private readonly health: SocketHealthCheck;
-	private readonly voip?: VoipBridge;
+	private readonly voip: VoipController;
 
 	/**
 	 * @param options - Baileys socket options, plus what this adapter adds.
@@ -399,20 +403,19 @@ export class BaileysAdapter
 			options.groupCache === false
 				? undefined
 				: new GroupMetadataCache(options.groupCacheTtlMs);
-		if (options.voip) {
-			this.voip = new VoipBridge(
-				options.voip === true ? {} : options.voip,
-				{
-					incomingCall: (call) => void this.onIncomingCall(call),
-					missedCall: (call) => this.emit("missedCall", call),
-					callEndedElsewhere: (call) => this.emit("callEndedElsewhere", call),
-					groupCallNotice: (notice) => this.emit("groupCallNotice", notice),
-					voipError: (error) => this.onVoipError(error),
-				},
-				this.logger,
-				this.label,
-			);
-		}
+		this.voip = new VoipController(
+			options.voip,
+			{
+				incomingCall: (call) => void this.onIncomingCall(call, "incomingCall"),
+				callRefused: (call) => void this.onIncomingCall(call, "callRefused"),
+				missedCall: (call) => this.emit("missedCall", call),
+				callEndedElsewhere: (call) => this.emit("callEndedElsewhere", call),
+				groupCallNotice: (notice) => this.emit("groupCallNotice", notice),
+				voipError: (error) => this.onVoipError(error),
+			},
+			this.logger,
+			this.label,
+		);
 	}
 
 	/** The socket exactly as Baileys built it, errors included. */
@@ -562,7 +565,6 @@ export class BaileysAdapter
 				} satisfies PasskeyResult),
 		);
 		this.passkey.register();
-		this.voip?.attach(sock);
 
 		this.bind(sock, "creds.update", () => {
 			saveCreds().catch((err: unknown) =>
@@ -593,8 +595,10 @@ export class BaileysAdapter
 				const update = toNestWhatsCall(call);
 				if (update) this.emit("callUpdate", update);
 			}
-			// With voip on, the call manager owns the offer and declines it.
-			if (rejectCalls && !this.voip) void this.rejectIncoming(calls);
+			// When the call engine answers offers, it owns them and declines them.
+			if (rejectCalls && !this.voip.answersOffers) {
+				void this.rejectIncoming(calls);
+			}
 		});
 
 		// A group whose membership or settings changed has a stale entry;
@@ -691,7 +695,7 @@ export class BaileysAdapter
 		);
 		for (const off of this.unbind) off();
 		this.unbind = [];
-		await this.voip?.detach();
+		await this.voip.detach();
 		this.sock = undefined;
 		this.portableSock = undefined;
 		const auth = this.auth;
@@ -759,6 +763,10 @@ export class BaileysAdapter
 			// Repeats on every reconnect; the core suppresses the duplicate.
 			this.emitConnection({ status: ClientStatus.Ready });
 			this.health.start(sock.ws);
+			// Not before: call stanzas delivered while the socket is still
+			// logging in send the engine dialling relays through a host that
+			// reports itself disconnected, and every attempt fails.
+			this.voip.attach(sock);
 			void this.resubscribePresence();
 		} else if (connection === "close") {
 			this.health.stop();
@@ -1250,31 +1258,74 @@ export class BaileysAdapter
 	}
 
 	/**
-	 * The `baileys-voip` call manager of the current socket, to place calls,
-	 * start group calls and work with call links. Needs the `voip` option;
-	 * the manager changes on every reconnect, so ask for it when you need it
-	 * rather than keeping it.
+	 * The `baileys-voip` call manager of the current socket, started if it
+	 * was not. It changes on every reconnect, so ask for it when you need it
+	 * rather than keeping it. Calls made on it directly skip this client's
+	 * limits; `placeCall` and `placeGroupCall` keep them.
 	 */
 	public getCallManager(): Promise<CallManager> {
-		if (!this.voip) {
-			return Promise.reject(
-				new Error(
-					`[NestWhats] Client "${this.clientName ?? "default"}" has no calls: set the \`voip\` option to use baileys-voip`,
-				),
-			);
-		}
 		return this.voip.current();
 	}
 
-	private async onIncomingCall(call: IncomingCall): Promise<void> {
-		if (!this.options.rejectCalls || this.isMe(call.caller)) {
-			this.emit("incomingCall", call);
+	/** Calls a contact, inside this client's call limits. */
+	public placeCall(contactId: string, media?: CallMediaOptions): Promise<Call> {
+		return this.voip.place(
+			(manager) => manager.place(toNativeJid(contactId), media),
+			media,
+		);
+	}
+
+	/**
+	 * Starts a group call, inside this client's call limits: a group id rings
+	 * every member, a list of contacts rings them.
+	 */
+	public placeGroupCall(
+		targets: string | string[],
+		options?: GroupCallOptions,
+	): Promise<Call> {
+		const native = Array.isArray(targets)
+			? targets.map(toNativeJid)
+			: toNativeJid(targets);
+		const group = options?.group ? toNativeJid(options.group) : undefined;
+		return this.voip.place(
+			(manager) =>
+				manager.placeGroupCall(native, group ? { ...options, group } : options),
+			options,
+		);
+	}
+
+	/**
+	 * Turns calls on, or changes their settings, while the client runs. `true`
+	 * or a mode keeps the limits the client was configured with; an object
+	 * replaces them. Calls in progress are hung up first. Rejects when `baileys-voip` (or
+	 * `node-datachannel`, without a `dialRelay`) is not installed.
+	 */
+	public enableVoip(setting?: BaileysVoipSetting): Promise<void> {
+		return this.voip.enable(setting);
+	}
+
+	/** Turns calls off: hangs up and unloads the call engine. */
+	public disableVoip(): Promise<void> {
+		return this.voip.disable();
+	}
+
+	/** Where calls stand: mode, whether the engine is loaded, calls in progress. */
+	public get voipStatus(): BaileysVoipStatus {
+		return this.voip.status;
+	}
+
+	private async onIncomingCall(
+		call: BaileysIncomingCall,
+		event: "incomingCall" | "callRefused",
+	): Promise<void> {
+		if (!this.options.rejectCalls || this.isMe(call.raw.caller)) {
+			this.emit(event, call);
 			return;
 		}
 		try {
 			await call.reject();
 			this.logger.verbose(
-				`${this.label}Declined call ${call.id} from ${toCanonicalJid(call.caller)}`,
+				`${this.label}Declined call ${call.id} from ${call.caller}`,
 			);
 		} catch (err: unknown) {
 			this.logger.warn(

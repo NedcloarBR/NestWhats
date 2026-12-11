@@ -104,6 +104,7 @@ export const ADAPTER_OWN_EVENTS = [
 	"pollVote",
 	"interactiveReply",
 	"incomingCall",
+	"callRefused",
 	"missedCall",
 	"callEndedElsewhere",
 	"groupCallNotice",

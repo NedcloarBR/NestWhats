@@ -41,7 +41,11 @@ import {
 	sendReplyButtons,
 	toNativeJid,
 } from "../structures/index.js";
-import type { CallManager } from "../voip.js";
+import type {
+	BaileysVoipSetting,
+	BaileysVoipStatus,
+	CallManager,
+} from "../voip/index.js";
 
 /**
  * Options for {@link BaileysMessagingService.sendRaw}: the client to send
@@ -347,40 +351,65 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
-	/** The client's `baileys-voip` call manager. Needs the `voip` option. */
+	/**
+	 * The client's `baileys-voip` call manager, started if it was not. Calls
+	 * made on it directly skip the client's limits; `placeCall` keeps them.
+	 */
 	public getCallManager(options?: MessagingOptions): Promise<CallManager> {
 		return this.getBaileysAdapter(options?.client).getCallManager();
 	}
 
 	/**
-	 * Calls a contact. Resolves once the offer is out, with the call ringing;
-	 * wait for it with `entersState(call, CallStatus.Active, ms)` from
-	 * `baileys-voip`. Needs the `voip` option.
+	 * Calls a contact, inside the client's call limits. Resolves once the
+	 * offer is out, with the call ringing; wait for it with
+	 * `entersState(call, CallStatus.Active, ms)` from `baileys-voip`. Rejects
+	 * with `CallRefusedError` when calls are off, full, or video is not allowed.
 	 */
-	public async placeCall(
+	public placeCall(
 		contactId: string,
 		callOptions?: CallMediaOptions,
 		options?: MessagingOptions,
 	): Promise<Call> {
-		const calls = await this.getCallManager(options);
-		return calls.place(toNativeJid(contactId), callOptions);
+		return this.getBaileysAdapter(options?.client).placeCall(
+			contactId,
+			callOptions,
+		);
 	}
 
 	/**
 	 * Starts a group call: a group id rings every member, a list of contacts
-	 * rings them. Needs the `voip` option.
+	 * rings them. Inside the client's call limits, like `placeCall`.
 	 */
-	public async placeGroupCall(
+	public placeGroupCall(
 		targets: string | string[],
 		callOptions?: GroupCallOptions,
 		options?: MessagingOptions,
 	): Promise<Call> {
-		const calls = await this.getCallManager(options);
-		return calls.placeGroupCall(
-			Array.isArray(targets) ? targets.map(toNativeJid) : toNativeJid(targets),
-			callOptions?.group
-				? { ...callOptions, group: toNativeJid(callOptions.group) }
-				: callOptions,
+		return this.getBaileysAdapter(options?.client).placeGroupCall(
+			targets,
+			callOptions,
 		);
+	}
+
+	/**
+	 * Turns calls on for a client, or changes their settings, without
+	 * restarting it. `true` or a mode keeps the client's configured limits;
+	 * an object replaces them. Rejects when `baileys-voip` is not installed.
+	 */
+	public enableVoip(
+		setting?: BaileysVoipSetting,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).enableVoip(setting);
+	}
+
+	/** Turns calls off for a client: hangs up and unloads the call engine. */
+	public disableVoip(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).disableVoip();
+	}
+
+	/** Where calls stand on a client: mode, engine loaded, calls in progress. */
+	public getVoipStatus(options?: MessagingOptions): BaileysVoipStatus {
+		return this.getBaileysAdapter(options?.client).voipStatus;
 	}
 }
