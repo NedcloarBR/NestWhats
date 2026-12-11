@@ -1,6 +1,20 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [4.2.0](https://github.com/NedcloarBR/NestWhats/compare/v4.1.0...v4.2.0) - (2026-12-11)
+
+## Features
+
+- **core:** Limit concurrent reconnects and refine retry policy ([e337e97](https://github.com/NedcloarBR/NestWhats/commit/e337e97ba06feb5fb633d526a08702735c5bc100))
+
+## Bug Fixes
+
+- **core:** Log why a client dropped when reconnecting ([0c9a82a](https://github.com/NedcloarBR/NestWhats/commit/0c9a82a6092b6d47b217141a182481c15a14fc18))
+
+## Documentation
+
+- Cover baileys 7.2, auth stores, calls and pausing ([0b77c76](https://github.com/NedcloarBR/NestWhats/commit/0b77c76957ac504f41510f4f7e951c16cfdc5e5f))
+
 # [4.1.0](https://github.com/NedcloarBR/NestWhats/compare/v4.0.2...v4.1.0) - (2026-12-08)
 
 ## Features
