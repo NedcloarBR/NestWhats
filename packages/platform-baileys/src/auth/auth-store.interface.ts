@@ -1,4 +1,4 @@
-import type { AuthenticationState } from "@whiskeysockets/baileys";
+import type { AuthenticationState } from "baileys";
 
 /** One client's credentials, open for the lifetime of a socket. */
 export interface BaileysAuthSession {

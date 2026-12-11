@@ -1,4 +1,4 @@
-import type { BaileysEvent } from "@whiskeysockets/baileys";
+import type { BaileysEvent } from "baileys";
 import { DERIVED_CONNECTION_EVENTS, NESTWHATS_ADAPTER_EVENTS } from "nestwhats";
 
 /**

@@ -1,4 +1,4 @@
-import type { CacheStore } from "@whiskeysockets/baileys";
+import type { CacheStore } from "baileys";
 
 /**
  * A small time-to-live map in Baileys' own `CacheStore` shape.

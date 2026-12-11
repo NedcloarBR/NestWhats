@@ -6,7 +6,7 @@ import {
 	type SignalDataSet,
 	type SignalDataTypeMap,
 	type SignalKeyStore,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import type {
 	BaileysAuthSession,
 	BaileysAuthStore,

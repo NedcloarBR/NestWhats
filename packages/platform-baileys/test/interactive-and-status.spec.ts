@@ -2,7 +2,7 @@ import type {
 	AnyMessageContent,
 	MiscMessageGenerationOptions,
 	WAMessage,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import { describe, expect, it } from "vitest";
 import {
 	BaileysMessage,

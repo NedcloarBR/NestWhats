@@ -5,7 +5,7 @@ import type {
 	SendGroupHistoryResult,
 	WAMessage,
 	WASocket,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import {
 	type MessagingOptions,
 	type NestWhatsMedia,

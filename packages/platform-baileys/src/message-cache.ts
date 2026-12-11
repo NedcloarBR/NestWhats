@@ -1,4 +1,4 @@
-import type { proto, WAMessage, WAMessageKey } from "@whiskeysockets/baileys";
+import type { proto, WAMessage, WAMessageKey } from "baileys";
 
 /**
  * The messages this adapter has seen — key, timestamp and content, never

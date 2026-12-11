@@ -2,7 +2,7 @@ import {
 	type AnyMessageContent,
 	normalizeMessageContent,
 	type proto,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import type { NestWhatsMedia, NestWhatsMessageContent } from "nestwhats";
 
 /** The content keys that carry an attachment. `ptvMessage` is a video note. */

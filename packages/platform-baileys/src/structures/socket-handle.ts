@@ -1,9 +1,4 @@
-import type {
-	Contact,
-	SocketConfig,
-	WAMessage,
-	WASocket,
-} from "@whiskeysockets/baileys";
+import type { Contact, SocketConfig, WAMessage, WASocket } from "baileys";
 import type { ChatStore } from "../chat-store.js";
 
 /** The logger shape Baileys expects; it is not exported under its own name. */

@@ -1,4 +1,4 @@
-import type { WAPresence } from "@whiskeysockets/baileys";
+import type { WAPresence } from "baileys";
 import { PresenceState } from "nestwhats";
 
 /**

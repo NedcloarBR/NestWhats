@@ -1,4 +1,4 @@
-import { DisconnectReason as BaileysDisconnectReason } from "@whiskeysockets/baileys";
+import { DisconnectReason as BaileysDisconnectReason } from "baileys";
 import { DisconnectKind, isTerminalDisconnect } from "nestwhats";
 import { describe, expect, it } from "vitest";
 import { toDisconnectReason } from "../src/events/disconnect-reason.map.js";

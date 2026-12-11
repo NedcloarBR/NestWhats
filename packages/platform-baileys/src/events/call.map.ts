@@ -1,4 +1,4 @@
-import type { WACallEvent, WACallUpdateType } from "@whiskeysockets/baileys";
+import type { WACallEvent, WACallUpdateType } from "baileys";
 import { type NestWhatsCall, NestWhatsCallStatus } from "nestwhats";
 import { toCanonicalJid } from "../structures/jid.js";
 

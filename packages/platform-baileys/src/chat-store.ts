@@ -1,4 +1,4 @@
-import type { Chat, ChatUpdate } from "@whiskeysockets/baileys";
+import type { Chat, ChatUpdate } from "baileys";
 import { toMillis } from "./structures/timestamp.js";
 
 /**

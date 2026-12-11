@@ -1,4 +1,4 @@
-import type { WACallEvent } from "@whiskeysockets/baileys";
+import type { WACallEvent } from "baileys";
 import { NestWhatsCallStatus } from "nestwhats";
 import { describe, expect, it } from "vitest";
 import { toNestWhatsCall } from "../src/events/call.map.js";

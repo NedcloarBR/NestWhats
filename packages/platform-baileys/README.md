@@ -30,7 +30,7 @@ This package connects [NestWhats](https://www.npmjs.com/package/nestwhats) to Wh
 > **It is not guaranteed you will not be blocked by using this method. WhatsApp does not allow bots or unofficial clients on their platform, so this shouldn't be considered totally safe.**
 
 > [!NOTE]
-> Tested against `@whiskeysockets/baileys` **7.0.0-rc14**, a release candidate. The peer range is `^7.0.0-rc14`, so a later 7.x — the eventual 7.0.0 included — installs without a new release here. 6.x is a different API and is not supported.
+> Tested against `baileys` **7.2.0**; the peer range is `^7.2.0`. 6.x is a different API and is not supported.
 
 ## ⬇️ Installation
 
@@ -38,9 +38,24 @@ This package connects [NestWhats](https://www.npmjs.com/package/nestwhats) to Wh
 > NodeJS `v20.19+` is required
 
 ```bash
-$ npm i nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
-$ yarn add nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
-$ pnpm add nestwhats @nestwhats/platform-baileys @whiskeysockets/baileys
+$ npm i nestwhats @nestwhats/platform-baileys baileys
+$ yarn add nestwhats @nestwhats/platform-baileys baileys
+$ pnpm add nestwhats @nestwhats/platform-baileys baileys
+```
+
+Baileys is published as `baileys`, and mirrored as `@whiskeysockets/baileys`. This package imports `baileys`, the name Baileys itself recommends, so that is the one to install — and the one to import its types from.
+
+### Upgrading from 1.x
+
+1.x depended on `@whiskeysockets/baileys`. Swap the package and the imports; nothing else changes, and sessions carry over:
+
+```bash
+$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.0
+```
+
+```diff
+- import { type WAMessage } from '@whiskeysockets/baileys';
++ import { type WAMessage } from 'baileys';
 ```
 
 ## ⚙️ Usage
@@ -332,7 +347,7 @@ public answer(@Param('name') name: string, @Body() assertion: WebAuthnAssertion)
 Everything else — the ephemeral identity, the nonce commitment, the encrypted pairing request — is the adapter's, in `PasskeyHandshake`. A challenge nobody answers only times out and is logged, so leaving both paths unconfigured costs nothing on accounts that do not need a passkey. The flow has been observed in the field on the pairing-code login; on a QR login it is wired identically (`phoneNumber` is then absent from the context) but has not been seen to fire — WhatsApp may simply never ask there, since the phone approves a QR itself.
 
 > [!WARNING]
-> Baileys 7.0.0-rc14 can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload — upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) makes it wait for the complete one and is not in rc14. If you hit it, apply that patch to your Baileys install.
+> Baileys, 7.2.0 included, can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload. Upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) made it wait for the complete one and was closed without merging; if you hit it, apply that patch to your Baileys install.
 
 ### Linked device identity
 

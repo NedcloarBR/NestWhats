@@ -3,7 +3,7 @@ import {
 	type GroupMetadata,
 	isJidGroup,
 	type MinimalMessage,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import type {
 	NestWhatsChat,
 	NestWhatsMessageContent,

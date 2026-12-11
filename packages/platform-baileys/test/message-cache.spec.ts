@@ -1,4 +1,4 @@
-import type { WAMessage } from "@whiskeysockets/baileys";
+import type { WAMessage } from "baileys";
 import { describe, expect, it } from "vitest";
 import { MessageCache } from "../src/message-cache.js";
 

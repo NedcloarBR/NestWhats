@@ -4,7 +4,7 @@ import type {
 	ListOptions,
 	MiscMessageGenerationOptions,
 	ReplyButtonsOptions,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import { type BaileysMessage, sendAndWrap } from "./message.js";
 import type { BaileysSocketHandle } from "./socket-handle.js";
 
@@ -14,7 +14,7 @@ export type {
 	ListOptions,
 	NativeFlowButton,
 	ReplyButtonsOptions,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 
 /**
  * Native flow buttons or a carousel: quick replies (up to 10) or

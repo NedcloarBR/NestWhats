@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { AnyMessageContent, WAMessage } from "@whiskeysockets/baileys";
+import type { AnyMessageContent, WAMessage } from "baileys";
 import type { NestWhatsMedia } from "nestwhats";
 import { describe, expect, it } from "vitest";
 import type { BaileysSocketHandle } from "../src/structures/index.js";

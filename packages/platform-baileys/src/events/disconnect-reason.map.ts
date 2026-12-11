@@ -1,4 +1,4 @@
-import { DisconnectReason as BaileysDisconnectReason } from "@whiskeysockets/baileys";
+import { DisconnectReason as BaileysDisconnectReason } from "baileys";
 import { DisconnectKind, type DisconnectReason } from "nestwhats";
 
 /**
