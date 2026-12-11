@@ -4,7 +4,7 @@ import type {
 	MiscMessageGenerationOptions,
 	WAMessage,
 	WAMessageAssociationType,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import type { NestWhatsMedia } from "nestwhats";
 import { toSendContent } from "./media.js";
 import { type BaileysMessage, sendAndWrap } from "./message.js";

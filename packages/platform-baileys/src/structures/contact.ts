@@ -3,7 +3,7 @@ import {
 	type Contact,
 	isPnUser,
 	type WABusinessProfile,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import { bareId, type NestWhatsContact } from "nestwhats";
 import { toCanonicalJid } from "./jid.js";
 import type { BaileysSocketHandle } from "./socket-handle.js";

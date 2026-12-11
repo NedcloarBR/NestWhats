@@ -72,6 +72,7 @@ It takes several and requires all of them.
 | `block` | `setBlocked` | Blocking and unblocking |
 | `postStatus` | `postStatus` | Publishing to status/stories |
 | `subscribePresence` | `subscribePresence` | Being told when a contact comes and goes |
+| `pause` | `pause` | Disconnecting on purpose and keeping the session |
 
 `AdapterCapability` is both the union type and an object of these names, so
 `AdapterCapability.SendMedia` and `'sendMedia'` are the same value.

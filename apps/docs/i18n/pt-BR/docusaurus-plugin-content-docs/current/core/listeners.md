@@ -41,6 +41,7 @@ Disponíveis em todo adapter, seja qual for a plataforma.
 | `authenticated` | — | Credenciais aceitas; ainda não dá para usar |
 | `ready` | — | Conectado e apto a enviar |
 | `disconnected` | `DisconnectReason \| undefined` | O client caiu |
+| `callUpdate` | `NestWhatsCall` | Uma chamada foi oferecida, perdida, recusada ou encerrada |
 
 `qr`, `pairingCode`, `authenticated`, `ready` e `disconnected` são **derivados**
 pelo core a partir do `connectionUpdate`. Um adapter reporta estado; o core
@@ -50,6 +51,20 @@ segundo `ready` derrotaria o `@Once`.
 
 Prefira os eventos derivados. O `connectionUpdate` está ali para quando você
 precisar do fluxo cru.
+
+O `callUpdate` é o evento portável de chamada. O `status` é um
+`NestWhatsCallStatus` — `Timeout` é uma chamada perdida — e o payload carrega
+`isGroup`, `isVideo` e, no Baileys, o grupo e o número de quem liga quando ele
+é endereçado por um LID. O whatsapp-web.js reporta só a oferta.
+
+```typescript
+@On('callUpdate')
+public async onCall(@Context() [client, call]: ContextOf<'callUpdate'>) {
+  if (call.status === NestWhatsCallStatus.Timeout && !call.isGroup) {
+    await client.sendMessage(call.from, 'Perdi sua ligação — do que você precisa?');
+  }
+}
+```
 
 ## Eventos de plataforma
 

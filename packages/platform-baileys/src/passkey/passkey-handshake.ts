@@ -5,7 +5,7 @@ import {
 	type BinaryNode,
 	Curve,
 	type WASocket,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import {
 	decodePrimaryEphemeralIdentity,
 	encodeCompanionEphemeralIdentity,

@@ -1,4 +1,4 @@
-import type { GroupMetadata } from "@whiskeysockets/baileys";
+import type { GroupMetadata } from "baileys";
 import { TtlCache } from "./ttl-cache.js";
 
 /** Baileys' own suggestion, and long enough that a busy group is not refetched per message. */

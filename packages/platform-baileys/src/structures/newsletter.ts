@@ -1,4 +1,4 @@
-import type { NewsletterMetadata, WAMessageKey } from "@whiskeysockets/baileys";
+import type { NewsletterMetadata, WAMessageKey } from "baileys";
 import type { NestWhatsMedia, NestWhatsMessageContent } from "nestwhats";
 import { toCanonicalJid, toNativeJid } from "./jid.js";
 import { toSendContent } from "./media.js";

@@ -11,10 +11,18 @@ sessão custa megabytes em vez do gigabyte que o whatsapp-web.js precisa, que é
 o que torna prático rodar muitos números num servidor só.
 
 ```bash npm2yarn
-npm install @nestwhats/platform-baileys @whiskeysockets/baileys
+npm install @nestwhats/platform-baileys baileys
 ```
 
-O range de peer é `@whiskeysockets/baileys@^7.0.0-rc14`.
+O range de peer é `baileys@^7.2.0`. O Baileys é publicado como `baileys` e
+espelhado como `@whiskeysockets/baileys`; este pacote importa `baileys`, o nome
+que o próprio Baileys recomenda, então instale esse e importe os tipos dele.
+
+:::info Atualizando da 1.x
+A 1.x dependia do `@whiskeysockets/baileys`. Troque o pacote e os imports —
+`from '@whiskeysockets/baileys'` vira `from 'baileys'` — e nada mais muda. As
+sessões continuam valendo.
+:::
 
 ```typescript title="src/app.module.ts"
 import { BaileysAdapterFactory } from '@nestwhats/platform-baileys';
@@ -28,8 +36,10 @@ NestWhatsModule.forRoot({
 })
 ```
 
-Cada client guarda a própria pasta `session-<nome>` dentro do `authDir`, então
-dois clients nunca dividem uma sessão.
+Cada client guarda a própria sessão, pelo nome dele, então dois clients nunca
+dividem uma. Por padrão é uma pasta `session-<nome>` dentro do `authDir`; veja
+[Onde as credenciais ficam](#onde-as-credenciais-ficam) para os stores feitos
+para produção.
 
 ## Opções
 
@@ -39,7 +49,9 @@ aceita; a tabela é o que este pacote acrescenta ou lê por conta própria.
 
 | Opção | Padrão | O que faz |
 |---|---|---|
-| `authDir` | `.baileys_auth` | Onde as credenciais ficam |
+| `authStore` | arquivos no `authDir` | Onde as credenciais ficam; veja [abaixo](#onde-as-credenciais-ficam) |
+| `authDir` | `.baileys_auth` | A pasta do store padrão, e de onde sessões existentes são importadas |
+| `importLegacySession` | `true` | Copiar a sessão do `authDir` para um `authStore` novo no primeiro start |
 | `phoneNumber` | — | Vincular por código de pareamento em vez de QR |
 | `printAuthData` | `true` | Imprime o QR ou o código de pareamento no terminal |
 | `deviceName` | `Ubuntu` | O que o celular mostra em *Dispositivos conectados* |
@@ -62,7 +74,19 @@ As opções repassadas direto ao Baileys também valem conhecer:
 `syncFullHistory`, `markOnlineOnConnect`, `qrTimeout`, `keepAliveIntervalMs`,
 `connectTimeoutMs` e `defaultQueryTimeoutMs` aparecem todas no `optionsSchema`
 do adapter, então [o dashboard](/docs/packages/dashboard) oferece elas na hora
-de criar um client.
+de criar um client. Mais três vieram com o Baileys 7.2: `autoImportGroupHistory`
+importa todo pacote de histórico de grupo enviado a esta conta,
+`recentMessageCache` dimensiona o cache que responde aos recibos de retry, e
+`mediaUploadTimeoutMs`, nas `sendOptions` do `sendRaw`, desiste de um host de
+upload que parou de avançar.
+
+:::warning Ligue o `reconnect`
+O Baileys não reconecta sozinho: um socket fechado acabou, e até um pareamento
+bem-sucedido termina com o WhatsApp fechando ele (`restartRequired`, 515). O
+adapter monta um socket novo cada vez que o loop de reconexão do core pede,
+então sem `reconnect: {}` no `NestWhatsModule.forRoot` um client para na
+primeira queda — e um novo nunca passa do pareamento.
+:::
 
 :::tip deviceName funciona aqui
 No adapter do whatsapp-web.js esses dois são inertes, porque aquela biblioteca
@@ -80,6 +104,39 @@ volta. Três caches limitados respondem por isso, e cada um é uma opção simpl
 | Mensagens | `messageCacheMax` | Responde ao `getMessage` do Baileys, então quem não conseguiu descriptografar uma recebe ela de novo em vez de ficar em *aguardando esta mensagem*. Também sustenta revogações, marcações de leitura e votos em enquete. Só conteúdo, nunca os bytes de mídia. |
 | Metadata de grupo | `groupCache` | O Baileys pede a lista de participantes de um grupo toda vez que criptografa uma mensagem para ele. A FAQ dele aponta esse round trip por mensagem como o jeito de contas serem limitadas por taxa. Qualquer coisa que mude o grupo derruba a entrada, então uma lista velha nunca é usada. |
 | Chats | `chatStore` | As conversas que este client conhece, vindas dos eventos que o WhatsApp manda. Só metadata, nunca mensagens. |
+
+## Onde as credenciais ficam
+
+O store padrão é o `useMultiFileAuthState` do Baileys, que o Baileys não
+recomenda mais fora de desenvolvimento: não é seguro entre processos, um crash
+no meio de uma escrita deixa um arquivo corrompido, e desde a 7.2 ele guarda um
+arquivo por segredo de mensagem. O adapter loga um aviso enquanto ele está em
+uso. Escolha um store com `authStore`:
+
+| Store | Para |
+|---|---|
+| `SqliteAuthStore({ dir })` | O estado SQLite do próprio Baileys, um arquivo por client. Atômico e seguro entre processos. Precisa do `better-sqlite3`. |
+| `createAuthStore({ … })` | O banco que a aplicação já usa, pelo ORM ou client dela |
+| `MemoryAuthStore()` | Testes e clients descartáveis; nada sobrevive a um restart |
+| `MultiFileAuthStore({ dir })` | O padrão. Só para desenvolvimento. |
+
+```typescript
+import { BaileysAdapterFactory, SqliteAuthStore } from '@nestwhats/platform-baileys';
+
+new BaileysAdapterFactory({ authStore: new SqliteAuthStore({ dir: '.baileys_auth' }) })
+```
+
+Trocar não custa um novo pareamento: na primeira vez que um client sobe sem
+sessão no store novo, a pasta `session-<nome>` dele no `authDir` é copiada,
+só lida, e o log avisa quando ela pode ser apagada.
+
+Para o seu próprio banco, o `createAuthStore` recebe um backend de sete métodos
+para uma sessão — `readCreds`, `writeCreds`, `read`, `write`, `entries`, `ids` e
+`clear`. Os valores chegam já serializados como strings, então o backend só os
+guarda por `(sessão, tipo, id)`; a única exigência é que o `write` aplique um
+lote inteiro ou nada. Com `forRootAsync` o backend recebe o acesso ao banco por
+injeção. [O README do pacote](https://github.com/NedcloarBR/NestWhats/tree/master/packages/platform-baileys#where-credentials-live)
+tem um backend completo com Prisma.
 
 ## Autenticando
 
@@ -125,7 +182,7 @@ verificado contra a `7.0.0-rc14`; uma mudança do lado do WhatsApp pode quebrar.
 
 ## O que ele acrescenta sobre uma sessão de navegador
 
-Duas capacidades que o whatsapp-web.js não tem de jeito nenhum:
+Duas capacidades portáveis que o whatsapp-web.js não tem de jeito nenhum:
 
 ```typescript
 await client.postStatus('good morning', { audience: [contactId] });
@@ -137,6 +194,61 @@ client.on('presenceUpdate', ({ state, lastSeenAt }) => { /* … */ });
 O `lastSeenAt` está ausente muito mais vezes do que presente, porque o WhatsApp
 esconde isso por padrão. Trate a ausência como "não visível", nunca como "nunca
 visto".
+
+## Enviando o que só o Baileys envia
+
+O `BaileysMessagingService` acrescenta, por nome de client, o que o contrato
+portável não tem como dizer:
+
+| Método | O que faz |
+|---|---|
+| `sendHdMedia(chatId, media, hd)` | Envia `media` e depois `hd` como a cópia em resolução cheia |
+| `sendAlbum(chatId, items)` | Duas ou mais imagens e vídeos agrupados num álbum |
+| `sendImagePoll(chatId, poll)` | Uma enquete cujas opções são imagens; os votos chegam como `pollVote` |
+| `sendInteractive(chatId, content)` | Botões de native flow — respostas rápidas ou chamadas para ação — ou um carrossel de cards |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou os botões de resposta antigos |
+| `postStatus(content, { audience, mentions })` | Um status mencionando até cinco contatos ou grupos |
+| `postGroupStatus(groupId, content, options)` | Um status que só os membros do grupo veem |
+| `sendGroupHistory(groupId, receivers, options)` | As mensagens recentes do grupo, para quem entrou depois delas |
+| `importGroupHistory(message)` | Importa um pacote de histórico que outro membro enviou |
+| `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Quem pode compartilhar o histórico do grupo, e se esta conta oferece |
+| `getPhoneNumber(id)` / `getLid(id)` | A outra metade de um par LID ↔ telefone, do que a conta tem guardado |
+| `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
+| `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
+
+```typescript
+await this.baileys.sendInteractive(chatId, {
+  body: 'Como foi o atendimento?',
+  nativeFlow: {
+    buttons: [
+      { type: 'quick_reply', id: 'good', text: 'Bom' },
+      { type: 'quick_reply', id: 'bad', text: 'Ruim' },
+    ],
+  },
+}, { client: 'support' });
+```
+
+A resposta chega como `interactiveReply`, veja [Eventos](#eventos).
+
+:::warning Botões são recurso de empresa
+O WhatsApp fez botões e listas para contas business. O WhatsApp Web renderiza
+eles de qualquer remetente, mas os apps de celular podem desativar ou esconder —
+o iOS em especial — então teste com os clientes que seus usuários usam.
+Templates não são oferecidos: o WhatsApp só mostra eles vindos da Business API.
+:::
+
+Uma mensagem recebida diz o que ela é, no `BaileysMessage`:
+
+| Membro | Responde |
+|---|---|
+| `isStatus` | Qualquer status, os de grupo inclusive |
+| `isGroupStatus` / `statusKind` | Um status de grupo; `personal`, `group` ou `channel` |
+| `interactiveResponse` | O que a resposta a um botão, linha de lista ou native flow trouxe |
+| `statusMention` | Alguém mencionou este chat no status |
+| `isGroupHistoryBundle` | Um pacote de histórico, pronto para o `importGroupHistory` |
+
+`react()` e `delete(true)` num status de grupo mandam a flag que o WhatsApp
+exige para ele; uma resposta é uma mensagem de grupo comum citando ele.
 
 ## Capacidades que só o Baileys tem
 
@@ -151,6 +263,7 @@ de escondê-las atrás do `raw`:
 | `previewInvite` | Espiar um grupo antes de entrar |
 | `setDisappearing` | O timer padrão da conta para chats novos |
 | `rejectCall` | Recusar uma chamada recebida |
+| `groupHistory` | Enviar o histórico de um grupo para membros novos |
 | `readPrivacy` / `setPrivacy` | As configurações de privacidade da conta |
 
 Elas são conferidas e derivadas exatamente como as embutidas:
@@ -205,13 +318,14 @@ A lista nativa é derivada do próprio `BaileysEventMap` do Baileys, e uma
 checagem em tempo de compilação quebra o build nomeando qualquer evento que a
 dependência acrescentar e este pacote não tiver listado.
 
-Três eventos não vêm de evento nenhum do Baileys:
+Quatro eventos não vêm de evento nenhum do Baileys:
 
 | Evento | Carrega |
 |---|---|
 | `passkeyChallenge` | O WhatsApp pediu a passkey da conta e não há signer configurado |
 | `passkeyResult` | Como um pareamento por passkey terminou |
 | `pollVote` | Alguém votou numa enquete, com a apuração inteira |
+| `interactiveReply` | `{ response, message }` quando alguém toca num botão, numa linha de lista ou num native flow |
 
 ```typescript
 @BaileysOn('pollVote')
@@ -227,8 +341,20 @@ O `call` é deixado de fora da augmentation global de propósito. O pacote do
 whatsapp-web.js declara um evento de mesmo nome com payload diferente, e duas
 augmentations discordando sobre uma propriedade é erro de compilação em
 qualquer aplicação que instale os dois. O evento continua disparando; o
-`@BaileysOn('call')` tipa ele, o `@On('call')` não.
+`@BaileysOn('call')` tipa ele, o `@On('call')` não. O
+[`callUpdate`](/docs/core/listeners#eventos-base) portável é derivado dele, com
+o grupo e, para quem liga por LID, o número de telefone quando conhecido.
 :::
+
+## Desconexões
+
+O código com que o Baileys fecha é mapeado para os tipos portáveis: `loggedOut`
+(401) é `logged_out`, `restartRequired` (515) `restart_required`, `forbidden`
+(403) `forbidden`, `connectionLost` e `timedOut` (408) `connection_lost`,
+`connectionReplaced` (440) `conflict`. O `badSession` (500) fica `unknown` e é
+tentado de novo: desde o Baileys 7.2 ele significa erro do servidor, não
+credenciais recusadas. No `logged_out` a sessão é limpa, então o próximo start
+pede um QR em vez de falhar do mesmo jeito.
 
 ## Chegando no Baileys direto
 

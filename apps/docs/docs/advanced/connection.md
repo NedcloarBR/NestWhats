@@ -38,6 +38,7 @@ prompting for a new QR is wrong after a flaky network.
 | `Forbidden` | The account is refused — blocked, or ineligible |
 | `ConnectionLost` | Transport dropped; usually transient |
 | `Conflict` | Another session took over |
+| `Paused` | `pause()` was called; nothing reconnects until `resume()` |
 | `Unknown` | |
 
 ```typescript
@@ -69,8 +70,9 @@ terminal reason always announces immediately, since no reconnect is coming.
 ## Reconnecting
 
 Off by default: a platform that retries internally should keep owning it, and
-turning this on would race its own attempts. whatsapp-web.js does *not* retry —
-it simply stops — so it is the one that needs this.
+turning this on would race its own attempts. Neither shipped platform retries:
+whatsapp-web.js simply stops, and a closed Baileys socket is gone for good —
+including the one WhatsApp closes right after pairing. Turn it on for both.
 
 ```typescript
 NestWhatsModule.forRoot({

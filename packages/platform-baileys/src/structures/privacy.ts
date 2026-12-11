@@ -5,7 +5,7 @@ import type {
 	WAPrivacyOnlineValue,
 	WAPrivacyValue,
 	WAReadReceiptsValue,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 
 /**
  * The account's privacy settings, as WhatsApp's own *Settings → Privacy*

@@ -84,6 +84,13 @@ revokes, chat and contact lookups, logout, group creation and management,
 profile name/photo/about, and blocking. On the structures it also implements
 `message.edit`, `message.forward` and `chat.description`.
 
+`pause()` closes the browser and keeps the session, and
+`message.downloadMediaStream()` pulls an attachment from the page in chunks
+instead of all at once. Puppeteer's timeouts reject as `NestWhatsTimeoutError`.
+The portable `callUpdate` comes from the `call` event, which reports only the
+offer and never the group, so it always arrives with status `Offer` and no
+`groupId`.
+
 ## Shutdown
 
 Puppeteer installs its own `SIGINT` handler that calls `process.exit(130)`,

@@ -1,6 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { useSqliteAuthState } from "@whiskeysockets/baileys";
+import { useSqliteAuthState } from "baileys";
 import type {
 	BaileysAuthSession,
 	BaileysAuthStore,

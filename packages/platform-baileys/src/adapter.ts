@@ -30,7 +30,7 @@ import {
 	WAMessageStatus,
 	type WASocket,
 	type WAVersion,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import {
 	bareId,
 	ClientStatus,

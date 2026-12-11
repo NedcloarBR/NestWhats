@@ -4,7 +4,7 @@ import {
 	type MigrateAuthStateOptions,
 	migrateAuthState,
 	useMultiFileAuthState,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import type { BaileysAuthSession } from "./auth-store.interface.js";
 
 export interface LegacyImportResult {

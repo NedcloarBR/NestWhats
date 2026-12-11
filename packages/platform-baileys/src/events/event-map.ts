@@ -1,4 +1,4 @@
-import type { BaileysEvent, BaileysEventMap } from "@whiskeysockets/baileys";
+import type { BaileysEvent, BaileysEventMap } from "baileys";
 import type {
 	DERIVED_CONNECTION_EVENTS,
 	NestWhatsAdapterEvent,

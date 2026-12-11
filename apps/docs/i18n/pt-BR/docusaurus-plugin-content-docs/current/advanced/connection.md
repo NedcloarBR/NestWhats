@@ -39,6 +39,7 @@ novo é errado depois de uma rede instável.
 | `Forbidden` | A conta é recusada — bloqueada, ou inelegível |
 | `ConnectionLost` | O transporte caiu; normalmente passageiro |
 | `Conflict` | Outra sessão assumiu |
+| `Paused` | O `pause()` foi chamado; nada reconecta até o `resume()` |
 | `Unknown` | |
 
 ```typescript
@@ -70,9 +71,10 @@ motivo terminal sempre anuncia na hora, já que reconexão nenhuma vem.
 ## Reconectando
 
 Desligado por padrão: uma plataforma que tenta de novo internamente deve
-continuar sendo dona disso, e ligar aqui correria contra as tentativas dela. O
-whatsapp-web.js *não* tenta de novo — ele simplesmente para — então é ele que
-precisa disto.
+continuar sendo dona disso, e ligar aqui correria contra as tentativas dela.
+Nenhuma das plataformas oficiais tenta de novo: o whatsapp-web.js simplesmente
+para, e um socket do Baileys fechado acabou — inclusive o que o WhatsApp fecha
+logo depois do pareamento. Ligue para as duas.
 
 ```typescript
 NestWhatsModule.forRoot({

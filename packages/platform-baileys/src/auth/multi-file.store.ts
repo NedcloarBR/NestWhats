@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Logger } from "@nestjs/common";
-import { useMultiFileAuthState } from "@whiskeysockets/baileys";
+import { useMultiFileAuthState } from "baileys";
 import type {
 	BaileysAuthSession,
 	BaileysAuthStore,

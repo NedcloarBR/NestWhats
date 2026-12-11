@@ -18,7 +18,7 @@ import {
 	proto,
 	type WAMessage,
 	type WAMessageKey,
-} from "@whiskeysockets/baileys";
+} from "baileys";
 import {
 	type NestWhatsMedia,
 	type NestWhatsMediaStream,

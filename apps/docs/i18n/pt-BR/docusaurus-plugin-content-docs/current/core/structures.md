@@ -70,6 +70,7 @@ Opcionais, então confira o membro antes:
 | Membro | O que faz |
 |---|---|
 | `downloadMedia()` | O anexo, ou `undefined` se expirou |
+| `downloadMediaStream()` | O mesmo como `Readable`, para arquivos grandes demais para a memória |
 | `react(emoji)` | Reage; string vazia remove |
 | `edit(text)` | Substitui o texto — `undefined` quando recusado |
 | `forward(chatId)` | Encaminha, marcada como encaminhada |
@@ -79,6 +80,16 @@ Opcionais, então confira o membro antes:
 
 O `edit` devolver `undefined` é recusa, não falha: a mensagem não é desta conta,
 ou a janela de edição do WhatsApp — uns 15 minutos — já fechou.
+
+Um stream só é conferido depois do último byte, então não guarde nada até ele
+terminar sem `error`:
+
+```typescript
+const media = await message.downloadMediaStream?.();
+if (media) {
+  await pipeline(media.stream, createWriteStream(media.filename ?? message.id));
+}
+```
 
 ## Chat
 

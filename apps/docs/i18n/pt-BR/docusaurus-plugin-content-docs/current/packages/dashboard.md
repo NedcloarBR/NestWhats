@@ -47,6 +47,8 @@ de a página ficar perguntando.
 - **Capacidades**, recolhidas, mostrando o que o adapter sabe e não sabe fazer
 - **Prefixo**, editável, aplicado na próxima mensagem sem reconectar
 - **Bindings de webhook**, quando o pacote de webhook está instalado
+- **Ações**: Restart, QR novo, Logout, e Pause para adapters que suportam —
+  o Restart traz de volta um client pausado
 
 O selo da plataforma vem da factory, não da conexão, então já está certo na
 primeira renderização — muito antes de o client subir.

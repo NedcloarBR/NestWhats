@@ -1,7 +1,4 @@
-import {
-	type MessageUserReceipt,
-	WAMessageStatus,
-} from "@whiskeysockets/baileys";
+import { type MessageUserReceipt, WAMessageStatus } from "baileys";
 import { MessageStatus } from "nestwhats";
 import { toMillis } from "../structures/timestamp.js";
 

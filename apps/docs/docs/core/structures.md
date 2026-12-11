@@ -69,6 +69,7 @@ Optional, so check the member first:
 | Member | What it does |
 |---|---|
 | `downloadMedia()` | The attachment, or `undefined` if it expired |
+| `downloadMediaStream()` | The same as a `Readable`, for files too big to buffer |
 | `react(emoji)` | Reacts; an empty string removes it |
 | `edit(text)` | Replaces the text — `undefined` when refused |
 | `forward(chatId)` | Sends it on, marked as forwarded |
@@ -78,6 +79,16 @@ Optional, so check the member first:
 
 `edit` returning `undefined` is a refusal, not a failure: the message is not
 this account's, or WhatsApp's edit window — about 15 minutes — has closed.
+
+A stream is checked only after its last byte, so keep nothing until it ends
+without an `error`:
+
+```typescript
+const media = await message.downloadMediaStream?.();
+if (media) {
+  await pipeline(media.stream, createWriteStream(media.filename ?? message.id));
+}
+```
 
 ## Chat
 
