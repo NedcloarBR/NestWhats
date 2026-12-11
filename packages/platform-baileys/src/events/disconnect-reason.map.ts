@@ -9,6 +9,10 @@ import { DisconnectKind, type DisconnectReason } from "nestwhats";
  * `connectionLost` and `timedOut` share the code 408 upstream, so they are one
  * entry. `connectionClosed` (428), `multideviceMismatch` (411) and
  * `unavailableService` (503) have no portable meaning and stay `Unknown`.
+ *
+ * So does `badSession` (500), despite its name: since Baileys 7.2 it is a
+ * server-side error that WhatsApp Web answers by reconnecting with the same
+ * credentials. As `AuthFailure` it would stop the client for good.
  */
 const CODE_TO_KIND: ReadonlyMap<number, DisconnectKind> = new Map([
 	[BaileysDisconnectReason.loggedOut, DisconnectKind.LoggedOut],
@@ -16,7 +20,6 @@ const CODE_TO_KIND: ReadonlyMap<number, DisconnectKind> = new Map([
 	[BaileysDisconnectReason.forbidden, DisconnectKind.Forbidden],
 	[BaileysDisconnectReason.connectionLost, DisconnectKind.ConnectionLost],
 	[BaileysDisconnectReason.connectionReplaced, DisconnectKind.Conflict],
-	[BaileysDisconnectReason.badSession, DisconnectKind.AuthFailure],
 ]);
 
 /** The status code a Boom carries; typed by shape so the package needs no `@hapi/boom`. */

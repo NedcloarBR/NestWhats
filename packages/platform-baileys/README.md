@@ -467,7 +467,7 @@ The `:device` part is dropped (`5511999:12@s.whatsapp.net` → `5511999@user`), 
 
 ## 🔄 Staying in sync with Baileys
 
-Disconnects map the `DisconnectReason` code on the Boom Baileys attaches to a `close` onto the portable kinds — `loggedOut` (401) becomes `logged_out`, `restartRequired` (515) `restart_required`, `forbidden` (403) `forbidden`, `connectionLost`/`timedOut` (408) `connection_lost`, `connectionReplaced` (440) `conflict`, `badSession` (500) `auth_failure` — with the code in `reason.code` and Baileys' wording in `reason.message`. On `loggedOut` the session folder is cleared, so the next `initialize()` asks for a QR instead of closing again with the same code.
+Disconnects map the `DisconnectReason` code on the Boom Baileys attaches to a `close` onto the portable kinds — `loggedOut` (401) becomes `logged_out`, `restartRequired` (515) `restart_required`, `forbidden` (403) `forbidden`, `connectionLost`/`timedOut` (408) `connection_lost`, `connectionReplaced` (440) `conflict` — with the code in `reason.code` and Baileys' wording in `reason.message`. `badSession` (500) stays `unknown` and is retried with backoff: since Baileys 7.2 it is a server-side error, not rejected credentials. Every other code is `unknown` as well. On `loggedOut` the session folder is cleared, so the next `initialize()` asks for a QR instead of closing again with the same code.
 
 Baileys declares its events as a type with no runtime enum behind it, so the native list lives in `BAILEYS_EVENTS` — and a compile-time check makes an omission loud: adding an event upstream without listing it here fails the build naming the event. The argument types are derived from `BaileysEventMap`, so they follow the dependency without anyone editing a map.
 
