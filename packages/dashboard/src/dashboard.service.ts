@@ -41,6 +41,25 @@ type PasskeyCapableAdapter = NestWhatsAdapter & {
 	rejectPasskey?(reason?: unknown): void;
 };
 
+const CALL_MODES = ["off", "outgoing", "full"] as const;
+type CallMode = (typeof CALL_MODES)[number];
+
+/** A platform that takes calls says so with these; the dashboard knows no platform by name. */
+type CallCapableAdapter = NestWhatsAdapter & {
+	readonly voipStatus?: { mode: CallMode };
+	enableVoip?(mode: CallMode): Promise<void>;
+	disableVoip?(): Promise<void>;
+};
+
+function callsOf(adapter: NestWhatsAdapter | undefined) {
+	const status = (adapter as CallCapableAdapter | undefined)?.voipStatus;
+	return status ? { mode: status.mode } : undefined;
+}
+
+function isCallMode(value: unknown): value is CallMode {
+	return CALL_MODES.includes(value as CallMode);
+}
+
 /**
  * The dashboard's HTTP server: serves the page, streams client state over SSE,
  * and handles the actions the page posts back.
@@ -440,6 +459,7 @@ export class DashboardService implements OnModuleInit, OnApplicationShutdown {
 			handler?: string;
 			bound?: boolean;
 			assertion?: unknown;
+			mode?: unknown;
 		};
 		try {
 			body = JSON.parse(rawBody) as typeof body;
@@ -494,6 +514,21 @@ export class DashboardService implements OnModuleInit, OnApplicationShutdown {
 						`[${name}] Force QR failed: ${err instanceof Error ? err.message : String(err)}`,
 					);
 				});
+			} else if (action === "calls") {
+				const adapter = entry.adapter as CallCapableAdapter;
+				if (!adapter.enableVoip || !adapter.disableVoip) {
+					res.writeHead(400, { "Content-Type": "text/plain" });
+					res.end("This client does not take calls");
+					return;
+				}
+				if (!isCallMode(body.mode)) {
+					res.writeHead(400, { "Content-Type": "text/plain" });
+					res.end(`Calls are ${CALL_MODES.join(", ")}`);
+					return;
+				}
+				if (body.mode === "off") await adapter.disableVoip();
+				else await adapter.enableVoip(body.mode);
+				this.broadcastSse();
 			} else if (action === "webhook-toggle" && body.handler) {
 				if (body.bound) {
 					this.webhookService?.register({
@@ -519,7 +554,12 @@ export class DashboardService implements OnModuleInit, OnApplicationShutdown {
 				`Action "${action}" on "${name}" failed: ${err instanceof Error ? err.message : String(err)}`,
 			);
 			res.writeHead(500, { "Content-Type": "text/plain" });
-			res.end("Action failed");
+			// A missing call package is something the operator can act on.
+			res.end(
+				action === "calls" && err instanceof Error
+					? err.message.replace(/^\[NestWhats\] /, "")
+					: "Action failed",
+			);
 		}
 	}
 
@@ -650,6 +690,7 @@ export class DashboardService implements OnModuleInit, OnApplicationShutdown {
 			: null;
 		return this.clientsRegistry.getSummary().map(({ info, ...c }) => ({
 			...c,
+			calls: callsOf(this.clientsRegistry.getEntry(c.name)?.adapter),
 			qr: c.qr ? this.qrImages.get(c.name)?.image : undefined,
 			passkeyChallenge: this.passkeyChallenges.get(c.name),
 			passkeyResult: this.passkeyResults.get(c.name),

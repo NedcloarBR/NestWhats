@@ -93,6 +93,10 @@ Clients declared in `forRoot` cannot be edited from the UI — they are configur
 
 With `webhook: true` and `NestWhatsWebhookModule` imported, each client card also lists the `@Webhook()` handlers and lets you bind or unbind them per client. If the module is missing, the controls are hidden and a warning is logged.
 
+### Calls
+
+Clients whose platform takes calls — Baileys with `baileys-voip` — get a **Calls** row on their card: Off, Place calls, or Place and answer. It works on declared and virtual clients alike, keeps the limits the client was configured with, and lasts until the application restarts. Changing it hangs up calls in progress, so the page asks first whenever calls are on; a missing call package comes back as the error.
+
 ### With basic auth
 
 ```typescript

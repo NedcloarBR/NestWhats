@@ -434,6 +434,7 @@ export function getDashboardHtml(
     .chip-bound:hover:not(:disabled)   { background: rgba(34,199,139,.18); }
     .chip-unbound { background: rgba(77,90,122,.1);   color: var(--muted); border-color: var(--border2); }
     .chip-unbound:hover:not(:disabled) { background: var(--surface3); color: var(--text2); }
+    .card-calls { display: flex; flex-direction: column; gap: .4rem; }
     .chip-virtual {
       font-size: .6rem; font-weight: 600;
       padding: .15rem .5rem; border-radius: 100px;
@@ -950,6 +951,21 @@ export function getDashboardHtml(
     const passkeyResultSeen = new Map();
     let showingEmpty = true;
 
+    const CALL_MODE_LABELS = { off: 'Off', outgoing: 'Place calls', full: 'Place and answer' };
+
+    /** Only for clients whose platform takes calls; the current mode is the lit chip. */
+    function buildCallsHTML(name, calls) {
+      if (!calls) return '';
+      const n = name.replace(/"/g, '&quot;');
+      const chips = Object.entries(CALL_MODE_LABELS).map(([mode, label]) => {
+        const on = calls.mode === mode;
+        return \`<button class="webhook-chip \${on ? 'chip-bound' : 'chip-unbound'}" data-action="calls" data-mode="\${mode}" data-client="\${n}" \${on ? 'aria-pressed="true"' : 'aria-pressed="false"'}>\${label}</button>\`;
+      }).join('');
+      return \`<div class="card-calls"><span class="webhook-label">Calls</span><div class="webhook-chips">\${chips}</div></div>\`;
+    }
+
+    const callsKey = (calls) => calls?.mode ?? '';
+
     function buildWebhookHTML(name, availableHandlers, boundHandlers) {
       if (!HAS_WEBHOOK || !availableHandlers || !availableHandlers.length) return '';
       const n = name.replace(/"/g, '&quot;');
@@ -1279,6 +1295,11 @@ export function getDashboardHtml(
         return;
       }
 
+      if (action === 'calls') {
+        await setCallMode(name, extra.mode);
+        return;
+      }
+
       const card = cardMap.get(name);
       if (action === 'webhook-toggle') {
         card?.querySelectorAll('.webhook-chip').forEach(b => b.disabled = true);
@@ -1305,6 +1326,31 @@ export function getDashboardHtml(
         }
       } catch {
         showToast('Could not reach server', 'err');
+      }
+    }
+
+    /**
+     * Changing the mode hangs up calls in progress. The page cannot know of
+     * them, since calls do not refresh it, so it asks whenever calls are on.
+     */
+    async function setCallMode(name, mode) {
+      const card = cardMap.get(name);
+      const current = card?.dataset.calls;
+      if (current === mode) return;
+      if (current !== 'off' && !await showConfirm(\`Set calls on "\${name}" to \${CALL_MODE_LABELS[mode]}?\\nAny call in progress is hung up.\`)) return;
+      card?.querySelectorAll('.card-calls .webhook-chip').forEach(b => b.disabled = true);
+      try {
+        const res = await fetch(\`./api/clients/\${encodeURIComponent(name)}/action\`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Action-Token': ACTION_TOKEN },
+          body: JSON.stringify({ action: 'calls', mode }),
+        });
+        if (res.ok) showToast(\`Calls on \${name}: \${CALL_MODE_LABELS[mode]}\`, 'ok');
+        else showToast(await res.text().catch(() => '') || 'Could not change calls', 'err');
+      } catch {
+        showToast('Could not reach server', 'err');
+      } finally {
+        card?.querySelectorAll('.card-calls .webhook-chip').forEach(b => b.disabled = false);
       }
     }
 
@@ -1495,7 +1541,7 @@ export function getDashboardHtml(
       const platformBadge = buildPlatformHTML(c.platform);
       const boundKey = (c.webhookBoundHandlers ?? []).join(',');
       return \`
-        <div class="card card-entering card-\${c.status}" data-client="\${c.name}" data-status="\${c.status}" data-status-at="\${c.statusAt}" data-webhook-bound-handlers="\${boundKey}" data-virtual="\${!!c.virtual}">
+        <div class="card card-entering card-\${c.status}" data-client="\${c.name}" data-status="\${c.status}" data-status-at="\${c.statusAt}" data-webhook-bound-handlers="\${boundKey}" data-calls="\${callsKey(c.calls)}" data-virtual="\${!!c.virtual}">
           <div class="card-head">
             <div class="card-identity">
               \${platformBadge}
@@ -1515,6 +1561,7 @@ export function getDashboardHtml(
           </div>
           \${buildCapsHTML(c.capabilities)}
           \${buildWebhookHTML(c.name, c.webhookAvailableHandlers, c.webhookBoundHandlers)}
+          \${buildCallsHTML(c.name, c.calls)}
           \${c.passkeyChallenge ? buildPasskeyHTML(c.name) : c.qr ? buildQrHTML(c.qr) : (c.pairingCode ? buildPairingHTML(c.pairingCode) : '')}
           \${buildActionsHTML(c.status, c.name, c.virtual, c.capabilities)}
         </div>
@@ -1551,6 +1598,16 @@ export function getDashboardHtml(
         if (existing) existing.remove();
         const newActions = buildActionsHTML(c.status, c.name, c.virtual, c.capabilities);
         if (newActions) el.insertAdjacentHTML('beforeend', newActions);
+      }
+
+      const newCallsKey = callsKey(c.calls);
+      if (el.dataset.calls !== newCallsKey) {
+        el.dataset.calls = newCallsKey;
+        const newCalls = buildCallsHTML(c.name, c.calls);
+        const existing = el.querySelector('.card-calls');
+        if (existing && newCalls) existing.outerHTML = newCalls;
+        else if (existing) existing.remove();
+        else if (newCalls) el.querySelector('.card-meta').insertAdjacentHTML('afterend', newCalls);
       }
 
       if (boundChanged) {
@@ -1705,7 +1762,11 @@ export function getDashboardHtml(
     document.addEventListener('click', e => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
-      const extra = { handler: btn.dataset.handler, bound: btn.dataset.bound === 'true' };
+      const extra = {
+        handler: btn.dataset.handler,
+        bound: btn.dataset.bound === 'true',
+        mode: btn.dataset.mode,
+      };
       doAction(btn.dataset.client, btn.dataset.action, extra);
     });
 
