@@ -219,6 +219,7 @@ Messages are the other thing Baileys does not keep, and two operations need one:
 | `passkey` | `PasskeyAssertionSigner` | — | Signs WhatsApp's passkey challenge, `(requestOptions, { clientName, phoneNumber })`. Set on the factory it serves every client. Without it the `passkeyChallenge` event is emitted instead. |
 | `passkeyTimeoutMs` | `number` | `60000` | How long to wait for an answer to `passkeyChallenge`. |
 | `rejectCalls` | `boolean` | `false` | Declines every incoming call as it arrives. |
+| `healthCheckIntervalMs` | `number` | `60000` | How often to check the socket is still open. Three closed readings in a row end it and report a `ConnectionLost` drop, so `reconnect` brings it back. Catches a WebSocket that died without Baileys noticing. `0` turns it off. |
 | `chatStore` | `boolean` | `true` | Track the chat list from WhatsApp's own events. Off, only groups can be listed. |
 | `chatStoreMax` | `number` | `1000` | How many chats to keep; least recently active dropped first. |
 | `groupCache` | `boolean` | `true` | Cache group participant lists between sends. |

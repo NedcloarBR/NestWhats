@@ -78,12 +78,35 @@ logo depois do pareamento. Ligue para as duas.
 
 ```typescript
 NestWhatsModule.forRoot({
-  reconnect: {},   // 1s doubling to 60s, 5 min cooldown when refused, never after a logout
+  reconnect: {},   // 1s dobrando até 60s, nunca depois de logout, 4 clients por vez
 })
 ```
 
 Um timer por vez, e nada dispara para um client que voltou enquanto o timer
 estava pendente.
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `baseDelayMs` / `maxDelayMs` | `1000` / `60000` | Primeira espera, dobrando até o teto |
+| `maxAttempts` | ilimitado | Desiste depois de tantas tentativas seguidas |
+| `forbiddenAfter` | `3` | Recusas seguidas antes da espera longa; uma só costuma ser passageira |
+| `forbiddenCooldownMs` | `300000` | Quanto tempo deixar uma conta recusada em paz |
+| `maxPairingAttempts` | ilimitado | Desiste depois de tantas quedas esperando a leitura do QR ou o código de pareamento |
+| `concurrency` | `4` | Clients reconectando ao mesmo tempo, no módulo inteiro |
+| `slotTimeoutMs` | `20000` | Quanto tempo uma reconexão pode segurar a vaga nesse limite |
+| `jitter` | `0.2` | Fração aleatória somada a cada espera |
+
+Uma oscilação de rede derruba todos os clients juntos. O `concurrency` os traz
+de volta em ondas em vez de numa rajada só, que é o que a plataforma leria como
+abuso. Uma reconexão segura a vaga até o client subir, pedir QR ou código de
+pareamento, ou cair de novo.
+
+Com `maxPairingAttempts`, um QR que ninguém lê para de ser renovado depois de
+tantas rodadas; chame `initialize()` (ou reinicie o client pelo dashboard) para
+recomeçar.
+
+Cada tentativa é registrada com o motivo da queda, como
+`Reconnecting in 1s (attempt 1): connection_lost (408 Connection was lost)`.
 
 ## Desligamento
 

@@ -75,6 +75,7 @@ import {
 	type WebAuthnAssertion,
 } from "./passkey/index.js";
 import { withPortableErrors } from "./portable-errors.js";
+import { SocketHealthCheck } from "./socket-health.js";
 import {
 	BaileysChat,
 	BaileysContact,
@@ -190,6 +191,13 @@ export interface BaileysAdapterOptions
 	 */
 	rejectCalls?: boolean;
 	/**
+	 * How often to check that the connection is still open, in ms. Three
+	 * closed readings in a row end the socket and report a `ConnectionLost`
+	 * drop, which the core's `reconnect` acts on. Catches a WebSocket that died
+	 * without Baileys noticing. Defaults to 60000; `0` turns it off.
+	 */
+	healthCheckIntervalMs?: number;
+	/**
 	 * Keep track of the conversations this client knows about, from the events
 	 * Baileys emits. Defaults to true.
 	 *
@@ -227,6 +235,7 @@ export interface BaileysAdapterOptions
 }
 
 const DEFAULT_PASSKEY_TIMEOUT_MS = 60_000;
+const HEALTH_CHECK_FAILURES = 3;
 
 let imageLibraryChecked = false;
 
@@ -328,6 +337,7 @@ export class BaileysAdapter
 	private unbind: Array<() => void> = [];
 	private pairingRequested = false;
 	private version?: WAVersion;
+	private readonly health: SocketHealthCheck;
 
 	/**
 	 * @param options - Baileys socket options, plus what this adapter adds.
@@ -343,6 +353,11 @@ export class BaileysAdapter
 		this.options = options;
 		this.sessionId = clientName ?? "default";
 		this.sessionDir = sessionDirFor(options.authDir, this.sessionId);
+		this.health = new SocketHealthCheck(
+			options.healthCheckIntervalMs ?? 60_000,
+			HEALTH_CHECK_FAILURES,
+			() => void this.onSocketDead(),
+		);
 		this.authStore =
 			options.authStore ?? new MultiFileAuthStore({ dir: options.authDir });
 		this.baileysLogger =
@@ -470,6 +485,7 @@ export class BaileysAdapter
 			groupCacheTtlMs: _groupCacheTtlMs,
 			messageCacheMax: _messageCacheMax,
 			rejectCalls,
+			healthCheckIntervalMs: _healthCheckIntervalMs,
 			...socketConfig
 		} = this.options;
 
@@ -629,6 +645,7 @@ export class BaileysAdapter
 	/** Detaches from the current socket and closes it; safe with no socket at all. */
 	private async teardown(): Promise<void> {
 		const sock = this.sock;
+		this.health.stop();
 		this.passkey?.dispose();
 		this.passkey = undefined;
 		this.pendingPasskey?.reject(
@@ -702,8 +719,10 @@ export class BaileysAdapter
 		} else if (connection === "open") {
 			// Repeats on every reconnect; the core suppresses the duplicate.
 			this.emitConnection({ status: ClientStatus.Ready });
+			this.health.start(sock.ws);
 			void this.resubscribePresence();
 		} else if (connection === "close") {
+			this.health.stop();
 			const reason = toDisconnectReason(lastDisconnect?.error);
 			if (reason.kind === DisconnectKind.LoggedOut) {
 				// The credentials are revoked: reconnecting with them would only
@@ -1000,6 +1019,20 @@ export class BaileysAdapter
 		return (
 			areJidsSameUser(me.id, jid) || (!!me.lid && areJidsSameUser(me.lid, jid))
 		);
+	}
+
+	private async onSocketDead(): Promise<void> {
+		this.logger.warn(
+			`${this.label}The connection stopped responding; closing the socket`,
+		);
+		await this.teardown();
+		this.emitConnection({
+			status: ClientStatus.Disconnected,
+			reason: {
+				kind: DisconnectKind.ConnectionLost,
+				message: "Socket stopped responding",
+			},
+		});
 	}
 
 	private emitConnection(update: ConnectionUpdate): void {

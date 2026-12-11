@@ -4,7 +4,7 @@ import type {
 	AdapterFactoryClass,
 	AdapterFactoryOptions,
 	AdapterPlatform,
-	ReconnectPolicyOptions,
+	ReconnectOptions,
 } from "../adapter/index.js";
 import type { NestWhatsClientConfig } from "../client/client-config.js";
 import type { VirtualClientStorageAdapter } from "../storage/index.js";
@@ -106,10 +106,11 @@ export interface NestWhatsModuleOptions {
 	 * Reconnect clients after a drop, backing off by `DisconnectKind`. Off by
 	 * default: platforms that reconnect on their own should keep owning it, and
 	 * turning this on for them would race their own retries. Pass `{}` for the
-	 * defaults (1s doubling to 60s, 5 min cooldown when the account is refused,
-	 * never after a logout).
+	 * defaults: 1s doubling to 60s, a 5 min cooldown after the account is
+	 * refused 3 times in a row, never after a logout, and at most 4 clients
+	 * reconnecting at once.
 	 */
-	reconnect?: ReconnectPolicyOptions;
+	reconnect?: ReconnectOptions;
 }
 
 /**
@@ -168,7 +169,7 @@ export interface NestWhatsGlobalOptions {
 	adapterRegistry?: AdapterRegistry;
 	storage?: VirtualClientStorageAdapter;
 	disconnectDebounceMs?: number;
-	reconnect?: ReconnectPolicyOptions;
+	reconnect?: ReconnectOptions;
 }
 
 /** One client's configuration with every default filled in and its adapter built. */
@@ -187,7 +188,7 @@ export interface ResolvedClientOptions {
 	prefix: string;
 	ignoreSelf?: boolean;
 	disconnectDebounceMs?: number;
-	reconnect?: ReconnectPolicyOptions;
+	reconnect?: ReconnectOptions;
 }
 
 /** Fills in the defaults a client did not specify. */
