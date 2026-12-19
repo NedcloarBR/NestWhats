@@ -30,7 +30,7 @@ This package connects [NestWhats](https://www.npmjs.com/package/nestwhats) to Wh
 > **It is not guaranteed you will not be blocked by using this method. WhatsApp does not allow bots or unofficial clients on their platform, so this shouldn't be considered totally safe.**
 
 > [!NOTE]
-> Tested against `baileys` **7.2.1**; the peer range is `^7.2.1`. 6.x is a different API and is not supported.
+> Tested against `baileys` **7.2.4**; the peer range is `^7.2.4`, since 7.2.2 fixed a security issue. 6.x is a different API and is not supported.
 
 ## ⬇️ Installation
 
@@ -50,7 +50,7 @@ Baileys is published as `baileys`, and mirrored as `@whiskeysockets/baileys`. Th
 1.x depended on `@whiskeysockets/baileys`. Swap the package and the imports; nothing else changes, and sessions carry over:
 
 ```bash
-$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.1
+$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.4
 ```
 
 ```diff
@@ -350,9 +350,6 @@ public answer(@Param('name') name: string, @Body() assertion: WebAuthnAssertion)
 
 Everything else — the ephemeral identity, the nonce commitment, the encrypted pairing request — is the adapter's, in `PasskeyHandshake`. A challenge nobody answers only times out and is logged, so leaving both paths unconfigured costs nothing on accounts that do not need a passkey. The flow has been observed in the field on the pairing-code login; on a QR login it is wired identically (`phoneNumber` is then absent from the context) but has not been seen to fire — WhatsApp may simply never ask there, since the phone approves a QR itself.
 
-> [!WARNING]
-> Baileys, 7.2.1 included, can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload. Upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) made it wait for the complete one and was closed without merging; if you hit it, apply that patch to your Baileys install.
-
 ### Linked device identity
 
 `deviceName` and `browserName` genuinely work here — they become Baileys' `browser` triple through `Browsers.ubuntu(…)` — unlike in the whatsapp-web.js adapter, where WhatsApp Web dropped the module they were written through:
@@ -364,7 +361,7 @@ new NestWhatsClientConfig(BaileysAdapterFactory, {
 })
 ```
 
-They are applied while pairing, so an already-linked client keeps its name until it links again.
+They are applied while pairing, so an already-linked client keeps its name until it links again. A pairing code works with any name: WhatsApp refuses unknown browser names in the code request, so Baileys asks as Chrome on macOS and sends the configured name separately.
 
 ### Logging
 
@@ -406,7 +403,7 @@ Adapter-only events, from no Baileys event:
 - `interactiveReply` — `{ response, message }` when someone taps a button, a list row or a native flow. The reply is also an ordinary `messageUpsert`; `response` is Baileys' one shape for every kind of answer.
 - With the `voip` option: `incomingCall`, `missedCall`, `callEndedElsewhere`, `groupCallNotice` and `voipError`. See [Calls](#-calls).
 
-Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`.
+Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`, `agentUpdate`, `chatAssignmentUpdate`.
 
 ### The portable events, derived
 

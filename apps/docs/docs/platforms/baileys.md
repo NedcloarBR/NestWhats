@@ -14,7 +14,7 @@ makes running many numbers on one server practical.
 npm install @nestwhats/platform-baileys baileys
 ```
 
-The peer range is `baileys@^7.2.1`. Baileys is published as `baileys` and
+The peer range is `baileys@^7.2.4`. Baileys is published as `baileys` and
 mirrored as `@whiskeysockets/baileys`; this package imports `baileys`, the name
 Baileys itself recommends, so install that one and import its types from it.
 

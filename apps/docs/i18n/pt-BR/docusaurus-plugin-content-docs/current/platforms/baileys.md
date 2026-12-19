@@ -14,7 +14,7 @@ o que torna prático rodar muitos números num servidor só.
 npm install @nestwhats/platform-baileys baileys
 ```
 
-O range de peer é `baileys@^7.2.1`. O Baileys é publicado como `baileys` e
+O range de peer é `baileys@^7.2.4`. O Baileys é publicado como `baileys` e
 espelhado como `@whiskeysockets/baileys`; este pacote importa `baileys`, o nome
 que o próprio Baileys recomenda, então instale esse e importe os tipos dele.
 
