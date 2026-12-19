@@ -365,6 +365,8 @@ export class BaileysAdapter
 	 */
 	private readonly retryCounters = new TtlCache(60 * 60_000, 1000);
 	private readonly blocked = new Set<string>();
+	/** Usernames WhatsApp has shared, by normalized native id. */
+	private readonly usernames = new Map<string, string>();
 	private blocklistKnown = false;
 	/** Presence is subscribed per connection, so these are re-sent on reconnect. */
 	private readonly presenceSubscriptions = new Set<string>();
@@ -644,6 +646,16 @@ export class BaileysAdapter
 			}
 			this.blocklistKnown = true;
 		});
+
+		// Usernames ride along on messages, group data and the blocklist, and
+		// Baileys reports each once, until it changes; a removed one arrives as
+		// an explicit `username: undefined`.
+		this.bind(sock, "contacts.update", (updates) =>
+			this.learnUsernames(updates),
+		);
+		this.bind(sock, "contacts.upsert", (contacts) =>
+			this.learnUsernames(contacts),
+		);
 
 		// The chat list, kept from the events that report it. History sync
 		// carries the bulk of it; the rest trickles in as things change.
@@ -1427,10 +1439,38 @@ export class BaileysAdapter
 	 * store: a phone number is checked with WhatsApp, a LID through the
 	 * mapping the socket has learned. Nothing is invented for the rest.
 	 */
+	private learnUsernames(contacts: ReadonlyArray<Partial<Contact>>): void {
+		for (const contact of contacts) {
+			if (!contact.id || !("username" in contact)) continue;
+			const id = jidNormalizedUser(contact.id);
+			if (contact.username) this.usernames.set(id, contact.username);
+			else this.usernames.delete(id);
+		}
+	}
+
+	/** The username learned for any of these ids, which name one person. */
+	private usernameOf(...ids: Array<string | undefined>): string | undefined {
+		for (const id of ids) {
+			const username = id && this.usernames.get(jidNormalizedUser(id));
+			if (username) return username;
+		}
+		return undefined;
+	}
+
 	private async resolveContact(
 		contactId: string,
 	): Promise<Contact | undefined> {
-		const jid = toNativeJid(contactId);
+		const contact = await this.lookupContact(toNativeJid(contactId));
+		if (!contact) return undefined;
+		const username = this.usernameOf(
+			contact.id,
+			contact.lid,
+			contact.phoneNumber,
+		);
+		return username ? { ...contact, username } : contact;
+	}
+
+	private async lookupContact(jid: string): Promise<Contact | undefined> {
 		if (isPnUser(jid)) {
 			const [result] = (await this.socket.onWhatsApp(bareId(jid))) ?? [];
 			if (!result?.exists) return undefined;

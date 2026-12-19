@@ -1,7 +1,11 @@
 import type { WASocket } from "baileys";
 import { describe, expect, it, vi } from "vitest";
 import { BaileysAdapter } from "../src/adapter.js";
-import { BaileysContact } from "../src/structures/index.js";
+import {
+	BaileysContact,
+	BaileysMessage,
+	validateUsername,
+} from "../src/structures/index.js";
 
 function adapterWith(socket: Partial<WASocket>): BaileysAdapter {
 	const adapter = new BaileysAdapter({}, "shop");
@@ -51,5 +55,47 @@ describe("usernames", () => {
 			{} as never,
 		);
 		expect(contact.username).toBe("ana");
+	});
+
+	it("puts a learned username on the contact until it is removed", async () => {
+		const adapter = adapterWith({
+			signalRepository: {
+				lidMapping: {
+					getPNForLID: async () => "5511999999999@s.whatsapp.net",
+				},
+			},
+		} as unknown as Partial<WASocket>);
+		const learn = (contacts: unknown[]) =>
+			(
+				adapter as unknown as { learnUsernames(contacts: unknown[]): void }
+			).learnUsernames(contacts);
+		learn([{ id: "123@lid", username: "ana" }]);
+		expect((await adapter.getContact("123@lid"))?.username).toBe("ana");
+		learn([{ id: "123@lid", notify: "Ana" }]);
+		expect((await adapter.getContact("123@lid"))?.username).toBe("ana");
+		learn([{ id: "123@lid", username: undefined }]);
+		expect((await adapter.getContact("123@lid"))?.username).toBeUndefined();
+	});
+
+	it("reads the sender's username off a message", () => {
+		const sender = (key: object) =>
+			new BaileysMessage({ key } as never, {} as never).senderUsername;
+		const remoteJid = "123@lid";
+		expect(sender({ remoteJid, remoteJidUsername: "ana" })).toBe("ana");
+		expect(
+			sender({ remoteJid, remoteJidUsername: "ana", fromMe: true }),
+		).toBeUndefined();
+		expect(
+			sender({
+				remoteJid: "1@g.us",
+				participant: remoteJid,
+				participantUsername: "bia",
+			}),
+		).toBe("bia");
+	});
+
+	it("names the rule a username breaks", () => {
+		expect(validateUsername("ana.silva")).toBeUndefined();
+		expect(validateUsername("a")).toBe("INVALID_LENGTH");
 	});
 });

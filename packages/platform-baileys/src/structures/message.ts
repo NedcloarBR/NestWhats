@@ -127,6 +127,17 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		return toCanonicalJid(this.nativeJid);
 	}
 
+	/**
+	 * The sender's WhatsApp username, when they have one and WhatsApp sent it
+	 * with the message. Not set on this account's own messages.
+	 */
+	public get senderUsername(): string | undefined {
+		const { participant, participantUsername, remoteJidUsername, fromMe } =
+			this.raw.key;
+		if (participant) return participantUsername ?? undefined;
+		return fromMe ? undefined : (remoteJidUsername ?? undefined);
+	}
+
 	public get fromMe() {
 		return !!this.raw.key.fromMe;
 	}
