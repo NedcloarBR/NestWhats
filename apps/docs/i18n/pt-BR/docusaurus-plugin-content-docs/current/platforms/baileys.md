@@ -217,6 +217,7 @@ portável não tem como dizer:
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Quem pode compartilhar o histórico do grupo, e se esta conta oferece |
 | `getPhoneNumber(id)` / `getLid(id)` | A outra metade de um par LID ↔ telefone, do que a conta tem guardado |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | O catálogo de uma empresa, uma página por vez, e as coleções dele; o desta conta sem id |
+| `createProduct(product)` / `updateProduct(id, product)` / `deleteProducts(ids)` | Adicionar, substituir e remover produtos do catálogo desta conta |
 | `getCommunities()` | As comunidades de que esta conta participa |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Texto, ou uma imagem ou um vídeo, que o WhatsApp publica em `at`, e o cancelamento até lá |
 | `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | O nome de usuário desta conta, e a chave que as pessoas precisam além dele |
@@ -411,6 +412,7 @@ de escondê-las atrás do `raw`:
 | `usernames` | Nomes de usuário, desta conta e de outras pessoas |
 | `assignChats` | Atribuir conversas do WhatsApp Business a atendentes |
 | `readCatalog` | Catálogos de empresas, desta conta ou de outra |
+| `manageCatalog` | Adicionar, editar e remover produtos do catálogo desta conta |
 | `createNewsletter` / `readNewsletter` | Canais, por id ou código de convite |
 | `joinGroup` | Entrar num grupo por código de convite |
 | `previewInvite` | Espiar um grupo antes de entrar |

@@ -215,6 +215,7 @@ no word for:
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Who may share the group's history, and whether this account offers it |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from what the account has stored |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections; this account's without an id |
+| `createProduct(product)` / `updateProduct(id, product)` / `deleteProducts(ids)` | Adding, replacing and removing products of this account's catalog |
 | `getCommunities()` | The communities this account is in |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Text, or one image or video, posted by WhatsApp at `at`, and cancelling it until then |
 | `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username, and the key people need besides it |
@@ -407,6 +408,7 @@ hiding them behind `raw`:
 | `usernames` | Usernames, this account's and other people's |
 | `assignChats` | Assigning WhatsApp Business chats to agents |
 | `readCatalog` | Business catalogs, this account's or another's |
+| `manageCatalog` | Adding, editing and removing products of this account's catalog |
 | `createNewsletter` / `readNewsletter` | Channels, by id or invite code |
 | `joinGroup` | Joining a group by invite code |
 | `previewInvite` | Looking at a group before joining it |

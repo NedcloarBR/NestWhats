@@ -90,6 +90,8 @@ import {
 	BaileysNewsletter,
 	type BaileysPollVote,
 	type BaileysPrivacySettings,
+	type BaileysProduct,
+	type BaileysProductInput,
 	type BaileysResolvedUsername,
 	type BaileysSocketHandle,
 	type BaileysUsernameAvailability,
@@ -1836,6 +1838,34 @@ export class BaileysAdapter
 			cursor: options.cursor,
 		});
 		return { products, nextCursor: nextPageCursor };
+	}
+
+	/** `manageCatalog` — a Baileys-only capability, registered by this package. Adds a product to this account's catalog. */
+	public createProduct(product: BaileysProductInput): Promise<BaileysProduct> {
+		const { images, originCountryCode, ...rest } = product;
+		return this.socket.productCreate({
+			...rest,
+			originCountryCode,
+			images: images.map((image) => image.data),
+		});
+	}
+
+	/** Replaces a product of this account's catalog; `originCountryCode` cannot change. */
+	public updateProduct(
+		productId: string,
+		product: Omit<BaileysProductInput, "originCountryCode">,
+	): Promise<BaileysProduct> {
+		const { images, ...rest } = product;
+		return this.socket.productUpdate(productId, {
+			...rest,
+			images: images.map((image) => image.data),
+		});
+	}
+
+	/** Removes products from this account's catalog and answers how many went. */
+	public async deleteProducts(...productIds: string[]): Promise<number> {
+		const { deleted } = await this.socket.productDelete(productIds);
+		return deleted;
 	}
 
 	/**

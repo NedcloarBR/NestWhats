@@ -26,6 +26,8 @@ declare module "nestwhats" {
 		usernames: "getUsername";
 		/** `assignChat` — handing WhatsApp Business chats to the account's agents. */
 		assignChats: "assignChat";
+		/** `createProduct` — adding, editing and removing products of this account's catalog. */
+		manageCatalog: "createProduct";
 		/** `scheduleMessage` — a message WhatsApp posts later, which can be cancelled until then. */
 		scheduleMessage: "scheduleMessage";
 		/** `getCatalog` — a business's products, this account's or another's. */
@@ -56,6 +58,7 @@ registerCapability("readCatalog", "getCatalog");
 registerCapability("scheduleMessage", "scheduleMessage");
 registerCapability("usernames", "getUsername");
 registerCapability("assignChats", "assignChat");
+registerCapability("manageCatalog", "createProduct");
 registerCapability("joinGroup", "joinGroup");
 registerCapability("previewInvite", "getInviteInfo");
 registerCapability("setDisappearing", "setDefaultDisappearing");

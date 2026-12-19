@@ -28,6 +28,8 @@ import {
 	type BaileysChat,
 	type BaileysContactUsername,
 	type BaileysMessage,
+	type BaileysProduct,
+	type BaileysProductInput,
 	type BaileysResolvedUsername,
 	type BaileysUsernameAvailability,
 	type BaileysUsernameInfo,
@@ -360,6 +362,36 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		return this.getBaileysAdapter(options?.client).getCatalog(
 			businessId,
 			catalogOptions,
+		);
+	}
+
+	/** Adds a product to this account's catalog. */
+	public createProduct(
+		product: BaileysProductInput,
+		options?: MessagingOptions,
+	): Promise<BaileysProduct> {
+		return this.getBaileysAdapter(options?.client).createProduct(product);
+	}
+
+	/** Replaces a product of this account's catalog. */
+	public updateProduct(
+		productId: string,
+		product: Omit<BaileysProductInput, "originCountryCode">,
+		options?: MessagingOptions,
+	): Promise<BaileysProduct> {
+		return this.getBaileysAdapter(options?.client).updateProduct(
+			productId,
+			product,
+		);
+	}
+
+	/** Removes products from this account's catalog; answers how many went. */
+	public deleteProducts(
+		productIds: string[],
+		options?: MessagingOptions,
+	): Promise<number> {
+		return this.getBaileysAdapter(options?.client).deleteProducts(
+			...productIds,
 		);
 	}
 
