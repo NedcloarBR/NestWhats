@@ -45,6 +45,8 @@ export const BAILEYS_EVENTS = [
 	"message-capping.update",
 	"chats.lock",
 	"settings.update",
+	"agent.update",
+	"chat-assignment.update",
 ] as const satisfies readonly BaileysEvent[];
 
 type Assert<T extends true> = T;
@@ -102,6 +104,7 @@ export const ADAPTER_OWN_EVENTS = [
 	"passkeyChallenge",
 	"passkeyResult",
 	"pollVote",
+	"eventResponse",
 	"interactiveReply",
 	"incomingCall",
 	"callRefused",

@@ -17,6 +17,8 @@ export interface BaileysSocketHandle {
 	/** The connected account, once Baileys knows it. */
 	readonly user: Contact | undefined;
 	readonly baileysLogger: BaileysLogger;
+	/** The proxy agent the socket was configured with; media downloads go through it too. */
+	readonly fetchAgent?: SocketConfig["fetchAgent"];
 	/** What the client knows about its conversations, when the store is on. */
 	readonly chats: ChatStore | undefined;
 	/**

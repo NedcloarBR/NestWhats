@@ -239,6 +239,16 @@ export class BaileysChat
 		return pinned === undefined || pinned === null ? undefined : pinned > 0;
 	}
 
+	/**
+	 * Seconds a message lasts here before it disappears; 0 when it does not.
+	 * Groups say so in their metadata; a direct chat once WhatsApp has synced it.
+	 */
+	public get disappearingDuration(): number | undefined {
+		if (this.metadata) return this.metadata.ephemeralDuration ?? 0;
+		const stored = this.stored;
+		return stored ? (stored.ephemeralExpiration ?? 0) : undefined;
+	}
+
 	public get muted() {
 		const stored = this.stored;
 		return stored ? isMuted(stored) : undefined;

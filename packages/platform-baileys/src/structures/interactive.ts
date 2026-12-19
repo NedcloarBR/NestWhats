@@ -43,7 +43,10 @@ export function sendList(
 	return sendAndWrap(handle, jid, { list }, options);
 }
 
-/** The older reply buttons; prefer quick replies through {@link sendInteractive}. */
+/**
+ * Reply buttons, sent as native flow quick replies, the form every client
+ * renders. The answer arrives as `interactiveReply` with `type: 'template'`.
+ */
 export function sendReplyButtons(
 	handle: BaileysSocketHandle,
 	jid: string,

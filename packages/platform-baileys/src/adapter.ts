@@ -12,6 +12,7 @@ import {
 	getAggregateVotesInPollMessage,
 	getContentType,
 	getInteractiveResponse,
+	getKeyAuthor,
 	isGroupStatusMessage,
 	isJidGroup,
 	isJidNewsletter,
@@ -77,20 +78,29 @@ import {
 import { withPortableErrors } from "./portable-errors.js";
 import { SocketHealthCheck } from "./socket-health.js";
 import {
+	type BaileysBusinessAgent,
 	type BaileysCatalogCollection,
 	type BaileysCatalogOptions,
 	type BaileysCatalogPage,
 	BaileysChat,
 	BaileysContact,
+	type BaileysContactUsername,
+	type BaileysEventResponse,
 	type BaileysInteractiveReply,
 	type BaileysLogger,
 	BaileysMessage,
 	BaileysNewsletter,
 	type BaileysPollVote,
 	type BaileysPrivacySettings,
+	type BaileysProduct,
+	type BaileysProductInput,
+	type BaileysResolvedUsername,
 	type BaileysSocketHandle,
+	type BaileysUsernameAvailability,
+	type BaileysUsernameInfo,
 	sendAndWrap,
 	toCanonicalJid,
+	toEventAnswer,
 	toNativeJid,
 	toPrivacySettings,
 	toSendContent,
@@ -290,15 +300,20 @@ interface PendingPasskey {
 
 /**
  * Content kinds that arrive through `messages.upsert` without being a message
- * anyone would reply to: reactions, poll votes, and protocol traffic other
- * than a revoke. They still reach handlers through the native
- * `messagesUpsert` event, untouched.
+ * anyone would reply to: reactions, poll votes, event answers, protocol
+ * traffic other than a revoke, and the sealed placeholder of a scheduled
+ * message, which Baileys upserts again, readable and under the same key, when
+ * it is posted. They still reach handlers through the native `messagesUpsert`
+ * event, untouched.
  */
 const NOT_A_MESSAGE = new Set<keyof proto.IMessage>([
 	"reactionMessage",
+	"encReactionMessage",
 	"pollUpdateMessage",
+	"encEventResponseMessage",
 	"senderKeyDistributionMessage",
 	"secretEncryptedMessage",
+	"conditionalRevealMessage",
 ]);
 
 /**
@@ -339,6 +354,12 @@ export class BaileysAdapter
 	private auth?: BaileysAuthSession;
 	public readonly baileysLogger: BaileysLogger;
 	private readonly logger = new Logger(BaileysAdapter.name);
+
+	/** The proxy agent from the options, which media downloads share with the socket. */
+	public get fetchAgent(): BaileysAdapterOptions["fetchAgent"] {
+		return this.options.fetchAgent;
+	}
+
 	private readonly options: BaileysAdapterOptions;
 	private readonly messages: MessageCache;
 	private readonly chatStore: ChatStore | undefined;
@@ -350,6 +371,8 @@ export class BaileysAdapter
 	 */
 	private readonly retryCounters = new TtlCache(60 * 60_000, 1000);
 	private readonly blocked = new Set<string>();
+	/** Usernames WhatsApp has shared, by normalized native id. */
+	private readonly usernames = new Map<string, string>();
 	private blocklistKnown = false;
 	/** Presence is subscribed per connection, so these are re-sent on reconnect. */
 	private readonly presenceSubscriptions = new Set<string>();
@@ -630,6 +653,16 @@ export class BaileysAdapter
 			this.blocklistKnown = true;
 		});
 
+		// Usernames ride along on messages, group data and the blocklist, and
+		// Baileys reports each once, until it changes; a removed one arrives as
+		// an explicit `username: undefined`.
+		this.bind(sock, "contacts.update", (updates) =>
+			this.learnUsernames(updates),
+		);
+		this.bind(sock, "contacts.upsert", (contacts) =>
+			this.learnUsernames(contacts),
+		);
+
 		// The chat list, kept from the events that report it. History sync
 		// carries the bulk of it; the rest trickles in as things change.
 		const chats = this.chatStore;
@@ -860,6 +893,9 @@ export class BaileysAdapter
 			if (update.pollUpdates?.length) {
 				this.emitPollVote(key, update.pollUpdates);
 			}
+			for (const response of update.eventResponses ?? []) {
+				this.emitEventResponse(key, response);
+			}
 			if (!key.fromMe || !key.id || !key.remoteJid) continue;
 			const status = toMessageStatus(update.status);
 			if (!status) continue;
@@ -911,6 +947,36 @@ export class BaileysAdapter
 			chatId: toCanonicalJid(key.remoteJid),
 			results,
 		} satisfies BaileysPollVote);
+	}
+
+	/**
+	 * Baileys emits the decrypted answer as `response`, outside the protobuf
+	 * type, where a stored one keeps it in `eventResponseMessage`.
+	 */
+	private emitEventResponse(
+		key: WAMessageKey,
+		update: proto.IEventResponse & {
+			response?: proto.Message.IEventResponseMessage;
+		},
+	): void {
+		const { eventResponseMessageKey } = update;
+		const response = update.response ?? update.eventResponseMessage;
+		const answer = toEventAnswer(response?.response);
+		if (!key.id || !key.remoteJid || !eventResponseMessageKey || !answer) {
+			return;
+		}
+		const me = this.user;
+		const responder = getKeyAuthor(
+			eventResponseMessageKey,
+			me ? jidNormalizedUser(me.id) : undefined,
+		);
+		this.emit("eventResponse", {
+			messageId: key.id,
+			chatId: toCanonicalJid(key.remoteJid),
+			responderId: toCanonicalJid(responder),
+			answer,
+			extraGuests: response?.extraGuestCount ?? 0,
+		} satisfies BaileysEventResponse);
 	}
 
 	private onReceiptUpdate(
@@ -1160,6 +1226,46 @@ export class BaileysAdapter
 		return sendAndWrap(this, toNativeJid(chatId), toSendContent(media));
 	}
 
+	/**
+	 * `scheduleMessage` — a Baileys-only capability, registered by this package.
+	 * The message is encrypted and sent now, and WhatsApp posts it at `at`.
+	 * Only text, or one image or video, in a private chat or a group.
+	 */
+	public async scheduleMessage(
+		chatId: string,
+		content: NestWhatsMessageContent,
+		at: Date | number,
+	): Promise<BaileysMessage> {
+		if (
+			typeof content !== "string" &&
+			!/^(image|video)\//.test(content.mimetype)
+		) {
+			throw new Error(
+				`[NestWhats] Only text, an image or a video can be scheduled, not ${content.mimetype}`,
+			);
+		}
+		return sendAndWrap(this, toNativeJid(chatId), toSendContent(content), {
+			scheduledTimestamp: at,
+		});
+	}
+
+	/**
+	 * Cancels a message from {@link scheduleMessage} before it is posted. Baileys
+	 * keeps what it needs in `scheduledMessageCache`, in memory unless the
+	 * socket options give it a persistent store, so a restart forgets it.
+	 */
+	public async unscheduleMessage(
+		chatId: string,
+		messageId: string,
+	): Promise<void> {
+		const jid = toNativeJid(chatId);
+		await this.socket.unscheduleMessage(jid, {
+			remoteJid: jid,
+			fromMe: true,
+			id: messageId,
+		});
+	}
+
 	public async sendPresence(
 		chatId: string,
 		state: PresenceState,
@@ -1372,10 +1478,38 @@ export class BaileysAdapter
 	 * store: a phone number is checked with WhatsApp, a LID through the
 	 * mapping the socket has learned. Nothing is invented for the rest.
 	 */
+	private learnUsernames(contacts: ReadonlyArray<Partial<Contact>>): void {
+		for (const contact of contacts) {
+			if (!contact.id || !("username" in contact)) continue;
+			const id = jidNormalizedUser(contact.id);
+			if (contact.username) this.usernames.set(id, contact.username);
+			else this.usernames.delete(id);
+		}
+	}
+
+	/** The username learned for any of these ids, which name one person. */
+	private usernameOf(...ids: Array<string | undefined>): string | undefined {
+		for (const id of ids) {
+			const username = id && this.usernames.get(jidNormalizedUser(id));
+			if (username) return username;
+		}
+		return undefined;
+	}
+
 	private async resolveContact(
 		contactId: string,
 	): Promise<Contact | undefined> {
-		const jid = toNativeJid(contactId);
+		const contact = await this.lookupContact(toNativeJid(contactId));
+		if (!contact) return undefined;
+		const username = this.usernameOf(
+			contact.id,
+			contact.lid,
+			contact.phoneNumber,
+		);
+		return username ? { ...contact, username } : contact;
+	}
+
+	private async lookupContact(jid: string): Promise<Contact | undefined> {
 		if (isPnUser(jid)) {
 			const [result] = (await this.socket.onWhatsApp(bareId(jid))) ?? [];
 			if (!result?.exists) return undefined;
@@ -1668,6 +1802,98 @@ export class BaileysAdapter
 			: undefined;
 	}
 
+	/** `usernames` — a Baileys-only capability, registered by this package. This account's username and key. */
+	public getUsername(): Promise<BaileysUsernameInfo> {
+		return this.socket.getUsername();
+	}
+
+	public async setUsername(username: string): Promise<void> {
+		await this.socket.setUsername(username);
+	}
+
+	public async removeUsername(): Promise<void> {
+		await this.socket.removeUsername();
+	}
+
+	/** Whether a username is free, with suggestions when it is not. */
+	public checkUsernameAvailability(
+		username: string,
+	): Promise<BaileysUsernameAvailability> {
+		return this.socket.checkUsernameAvailability(username);
+	}
+
+	/** The PIN people need, besides the username, to start a chat with this account. */
+	public async setUsernameKey(key: string): Promise<void> {
+		await this.socket.setUsernameKey(key);
+	}
+
+	public async removeUsernameKey(): Promise<void> {
+		await this.socket.removeUsernameKey();
+	}
+
+	/**
+	 * Who has a username. `undefined` when nobody does.
+	 *
+	 * @param key - the username key, when that account has one.
+	 */
+	public async resolveUsername(
+		username: string,
+		key?: string,
+	): Promise<BaileysResolvedUsername | undefined> {
+		const resolved = await this.socket.resolveUsername(username, { key });
+		if (!resolved) return undefined;
+		if ("keyRequired" in resolved) return resolved;
+		return { id: toCanonicalJid(resolved.lid), username: resolved.username };
+	}
+
+	/** The usernames of some contacts, asked of WhatsApp. */
+	public async getUsernames(
+		...contactIds: string[]
+	): Promise<BaileysContactUsername[]> {
+		const found = await this.socket.fetchUsernames(
+			...contactIds.map(toNativeJid),
+		);
+		return found.map(({ id, username }) => ({
+			id: toCanonicalJid(id),
+			username,
+		}));
+	}
+
+	/**
+	 * `assignChats` — a Baileys-only capability, registered by this package.
+	 * The devices of this WhatsApp Business account that can take chats.
+	 */
+	public getAgents(): Promise<BaileysBusinessAgent[]> {
+		return this.socket.getAgents();
+	}
+
+	/** Who a chat is assigned to; `undefined` when nobody. */
+	public getChatAssignment(
+		chatId: string,
+	): Promise<BaileysBusinessAgent | undefined> {
+		return this.socket.getChatAssignment(toNativeJid(chatId));
+	}
+
+	/** The chats assigned to an agent, as canonical ids. */
+	public async getAssignedChats(
+		agent: string | BaileysBusinessAgent,
+	): Promise<string[]> {
+		const chats = await this.socket.getAssignedChats(agent);
+		return chats.map(toCanonicalJid);
+	}
+
+	/** Hands a chat to an agent, by the agent or its id. */
+	public async assignChat(
+		chatId: string,
+		agent: string | BaileysBusinessAgent,
+	): Promise<void> {
+		await this.socket.assignChat(toNativeJid(chatId), agent);
+	}
+
+	public async unassignChat(chatId: string): Promise<void> {
+		await this.socket.unassignChat(toNativeJid(chatId));
+	}
+
 	/** `listCommunities` — a Baileys-only capability, registered by this package. */
 	public async getCommunities(): Promise<BaileysChat[]> {
 		const communities = await this.socket.communityFetchAllParticipating();
@@ -1691,6 +1917,34 @@ export class BaileysAdapter
 			cursor: options.cursor,
 		});
 		return { products, nextCursor: nextPageCursor };
+	}
+
+	/** `manageCatalog` — a Baileys-only capability, registered by this package. Adds a product to this account's catalog. */
+	public createProduct(product: BaileysProductInput): Promise<BaileysProduct> {
+		const { images, originCountryCode, ...rest } = product;
+		return this.socket.productCreate({
+			...rest,
+			originCountryCode,
+			images: images.map((image) => image.data),
+		});
+	}
+
+	/** Replaces a product of this account's catalog; `originCountryCode` cannot change. */
+	public updateProduct(
+		productId: string,
+		product: Omit<BaileysProductInput, "originCountryCode">,
+	): Promise<BaileysProduct> {
+		const { images, ...rest } = product;
+		return this.socket.productUpdate(productId, {
+			...rest,
+			images: images.map((image) => image.data),
+		});
+	}
+
+	/** Removes products from this account's catalog and answers how many went. */
+	public async deleteProducts(...productIds: string[]): Promise<number> {
+		const { deleted } = await this.socket.productDelete(productIds);
+		return deleted;
 	}
 
 	/**

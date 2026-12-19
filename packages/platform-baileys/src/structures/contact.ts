@@ -41,6 +41,11 @@ export class BaileysContact implements NestWhatsContact<Contact> {
 		return this.raw.name;
 	}
 
+	/** The contact's WhatsApp username, when WhatsApp has shared it. */
+	public get username() {
+		return this.raw.username;
+	}
+
 	/**
 	 * Whether this account has the contact blocked. `undefined` until
 	 * WhatsApp has sent the blocklist, which it does shortly after connecting.

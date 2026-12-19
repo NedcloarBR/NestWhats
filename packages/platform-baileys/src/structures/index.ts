@@ -1,6 +1,8 @@
+export * from "./business-agent.js";
 export * from "./catalog.js";
 export * from "./chat.js";
 export * from "./contact.js";
+export * from "./event.js";
 export * from "./group-status.js";
 export * from "./interactive.js";
 export * from "./jid.js";
@@ -12,4 +14,6 @@ export * from "./poll.js";
 export * from "./privacy.js";
 export * from "./rich-send.js";
 export * from "./socket-handle.js";
+export * from "./sticker.js";
 export * from "./timestamp.js";
+export * from "./username.js";

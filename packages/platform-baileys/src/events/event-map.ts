@@ -8,6 +8,7 @@ import type {
 	PasskeyChallenge,
 	PasskeyResult,
 } from "../passkey/passkey-handshake.js";
+import type { BaileysEventResponse } from "../structures/event.js";
 import type { BaileysInteractiveReply } from "../structures/interactive.js";
 import type { BaileysPollVote } from "../structures/poll.js";
 import type {
@@ -79,6 +80,11 @@ export interface BaileysAdapterOwnEvents {
 	 * reported, since that is what WhatsApp sends.
 	 */
 	pollVote: [vote: BaileysPollVote];
+	/**
+	 * Someone answered an event this client sent or received. WhatsApp sends
+	 * each answer on its own, and a later one from the same person replaces it.
+	 */
+	eventResponse: [response: BaileysEventResponse];
 	/**
 	 * Someone answered buttons, a list or a native flow. The reply also
 	 * arrives as `messageUpsert`; this is the same message, answer read out.

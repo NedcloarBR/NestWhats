@@ -21,24 +21,37 @@ import type {
 } from "../adapter.js";
 import type { WebAuthnAssertion } from "../passkey/index.js";
 import {
+	type BaileysBusinessAgent,
 	type BaileysCatalogCollection,
 	type BaileysCatalogOptions,
 	type BaileysCatalogPage,
 	type BaileysChat,
+	type BaileysContactUsername,
+	type BaileysEventInvite,
 	type BaileysMessage,
+	type BaileysProduct,
+	type BaileysProductInput,
+	type BaileysResolvedUsername,
+	type BaileysUsernameAvailability,
+	type BaileysUsernameInfo,
 	type GroupStatusOptions,
 	type ImagePoll,
 	type InteractiveMessageOptions,
 	type ListOptions,
 	postGroupStatus,
 	type ReplyButtonsOptions,
+	type StickerOptions,
+	type StickerPack,
 	sendAlbum,
 	sendAndWrap,
+	sendEvent,
 	sendHdMedia,
 	sendImagePoll,
 	sendInteractive,
 	sendList,
 	sendReplyButtons,
+	sendSticker,
+	sendStickerPack,
 	toNativeJid,
 } from "../structures/index.js";
 import type {
@@ -164,6 +177,47 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
+	/** An event people answer going, not going or maybe. Answers arrive as `eventResponse`. */
+	public sendEvent(
+		chatId: string,
+		event: BaileysEventInvite,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendEvent(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			event,
+		);
+	}
+
+	/** Sends a sticker, with a sound when `stickerOptions.sound` is given. */
+	public sendSticker(
+		chatId: string,
+		sticker: NestWhatsMedia,
+		stickerOptions?: StickerOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendSticker(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			sticker,
+			stickerOptions,
+		);
+	}
+
+	/** Sends up to 60 stickers as one pack recipients open and save. */
+	public sendStickerPack(
+		chatId: string,
+		pack: StickerPack,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendStickerPack(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			pack,
+		);
+	}
+
 	/**
 	 * Asks the contact to share their phone number — for business accounts
 	 * talking to someone known only by a LID.
@@ -191,6 +245,129 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
+	/**
+	 * Sends text, or one image or video, for WhatsApp to post at `at`. See
+	 * {@link BaileysAdapter.scheduleMessage}.
+	 */
+	public scheduleMessage(
+		chatId: string,
+		content: NestWhatsMessageContent,
+		at: Date | number,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return this.getBaileysAdapter(options?.client).scheduleMessage(
+			chatId,
+			content,
+			at,
+		);
+	}
+
+	/** Cancels a scheduled message before WhatsApp posts it. */
+	public unscheduleMessage(
+		chatId: string,
+		messageId: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).unscheduleMessage(
+			chatId,
+			messageId,
+		);
+	}
+
+	/** The devices of this WhatsApp Business account that can take chats. */
+	public getAgents(
+		options?: MessagingOptions,
+	): Promise<BaileysBusinessAgent[]> {
+		return this.getBaileysAdapter(options?.client).getAgents();
+	}
+
+	/** Who a chat is assigned to; `undefined` when nobody. */
+	public getChatAssignment(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<BaileysBusinessAgent | undefined> {
+		return this.getBaileysAdapter(options?.client).getChatAssignment(chatId);
+	}
+
+	/** The chats assigned to an agent. */
+	public getAssignedChats(
+		agent: string | BaileysBusinessAgent,
+		options?: MessagingOptions,
+	): Promise<string[]> {
+		return this.getBaileysAdapter(options?.client).getAssignedChats(agent);
+	}
+
+	public assignChat(
+		chatId: string,
+		agent: string | BaileysBusinessAgent,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).assignChat(chatId, agent);
+	}
+
+	public unassignChat(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).unassignChat(chatId);
+	}
+
+	/** This account's username, its state and its key. */
+	public getUsername(options?: MessagingOptions): Promise<BaileysUsernameInfo> {
+		return this.getBaileysAdapter(options?.client).getUsername();
+	}
+
+	public setUsername(
+		username: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setUsername(username);
+	}
+
+	public removeUsername(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).removeUsername();
+	}
+
+	public checkUsernameAvailability(
+		username: string,
+		options?: MessagingOptions,
+	): Promise<BaileysUsernameAvailability> {
+		return this.getBaileysAdapter(options?.client).checkUsernameAvailability(
+			username,
+		);
+	}
+
+	public setUsernameKey(
+		key: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setUsernameKey(key);
+	}
+
+	public removeUsernameKey(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).removeUsernameKey();
+	}
+
+	/** Who has a username; `undefined` when nobody does. */
+	public resolveUsername(
+		username: string,
+		key?: string,
+		options?: MessagingOptions,
+	): Promise<BaileysResolvedUsername | undefined> {
+		return this.getBaileysAdapter(options?.client).resolveUsername(
+			username,
+			key,
+		);
+	}
+
+	/** The usernames of some contacts. */
+	public getUsernames(
+		contactIds: string[],
+		options?: MessagingOptions,
+	): Promise<BaileysContactUsername[]> {
+		return this.getBaileysAdapter(options?.client).getUsernames(...contactIds);
+	}
+
 	/** One page of a business's catalog; this account's when `businessId` is omitted. */
 	public getCatalog(
 		businessId?: string,
@@ -200,6 +377,36 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		return this.getBaileysAdapter(options?.client).getCatalog(
 			businessId,
 			catalogOptions,
+		);
+	}
+
+	/** Adds a product to this account's catalog. */
+	public createProduct(
+		product: BaileysProductInput,
+		options?: MessagingOptions,
+	): Promise<BaileysProduct> {
+		return this.getBaileysAdapter(options?.client).createProduct(product);
+	}
+
+	/** Replaces a product of this account's catalog. */
+	public updateProduct(
+		productId: string,
+		product: Omit<BaileysProductInput, "originCountryCode">,
+		options?: MessagingOptions,
+	): Promise<BaileysProduct> {
+		return this.getBaileysAdapter(options?.client).updateProduct(
+			productId,
+			product,
+		);
+	}
+
+	/** Removes products from this account's catalog; answers how many went. */
+	public deleteProducts(
+		productIds: string[],
+		options?: MessagingOptions,
+	): Promise<number> {
+		return this.getBaileysAdapter(options?.client).deleteProducts(
+			...productIds,
 		);
 	}
 
@@ -274,7 +481,7 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
-	/** The older reply buttons. Answers arrive as `interactiveReply`. */
+	/** Reply buttons, sent as native flow quick replies. Answers arrive as `interactiveReply`. */
 	public sendReplyButtons(
 		chatId: string,
 		replyButtons: ReplyButtonsOptions,

@@ -14,7 +14,7 @@ o que torna prático rodar muitos números num servidor só.
 npm install @nestwhats/platform-baileys baileys
 ```
 
-O range de peer é `baileys@^7.2.1`. O Baileys é publicado como `baileys` e
+O range de peer é `baileys@^7.2.4`. O Baileys é publicado como `baileys` e
 espelhado como `@whiskeysockets/baileys`; este pacote importa `baileys`, o nome
 que o próprio Baileys recomenda, então instale esse e importe os tipos dele.
 
@@ -116,7 +116,7 @@ uso. Escolha um store com `authStore`:
 
 | Store | Para |
 |---|---|
-| `SqliteAuthStore({ dir })` | O estado SQLite do próprio Baileys, um arquivo por client. Atômico e seguro entre processos. Precisa do `better-sqlite3`. |
+| `SqliteAuthStore({ dir, driver? })` | O estado SQLite do próprio Baileys, um arquivo por client. Atômico e seguro entre processos. Usa o `better-sqlite3` quando ele está instalado e, senão, o `node:sqlite` nativo do Node (22.13+). |
 | `createAuthStore({ … })` | O banco que a aplicação já usa, pelo ORM ou client dela |
 | `MemoryAuthStore()` | Testes e clients descartáveis; nada sobrevive a um restart |
 | `MultiFileAuthStore({ dir })` | O padrão. Só para desenvolvimento. |
@@ -206,8 +206,11 @@ portável não tem como dizer:
 | `sendHdMedia(chatId, media, hd)` | Envia `media` e depois `hd` como a cópia em resolução cheia |
 | `sendAlbum(chatId, items)` | Duas ou mais imagens e vídeos agrupados num álbum |
 | `sendImagePoll(chatId, poll)` | Uma enquete cujas opções são imagens; os votos chegam como `pollVote` |
+| `sendEvent(chatId, { name, startsAt, endsAt?, location?, call? })` | Um evento que as pessoas respondem com vou, não vou ou talvez. As respostas chegam como `eventResponse` |
+| `sendSticker(chatId, sticker, { sound? })` | Uma figurinha, com som quando um é dado |
+| `sendStickerPack(chatId, pack)` | Até 60 figurinhas que quem recebe abre e salva como um pacote; um pacote recebido é baixado como ZIP |
 | `sendInteractive(chatId, content)` | Botões de native flow — respostas rápidas ou chamadas para ação — ou um carrossel de cards |
-| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou os botões de resposta antigos |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou botões de resposta, enviados como respostas rápidas que todo cliente mostra |
 | `postStatus(content, { audience, mentions })` | Um status mencionando até cinco contatos ou grupos |
 | `postGroupStatus(groupId, content, options)` | Um status que só os membros do grupo veem |
 | `sendGroupHistory(groupId, receivers, options)` | As mensagens recentes do grupo, para quem entrou depois delas |
@@ -215,7 +218,12 @@ portável não tem como dizer:
 | `setGroupHistoryShareMode(groupId, mode)` / `setGroupHistoryToggle(groupId, on)` | Quem pode compartilhar o histórico do grupo, e se esta conta oferece |
 | `getPhoneNumber(id)` / `getLid(id)` | A outra metade de um par LID ↔ telefone, do que a conta tem guardado |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | O catálogo de uma empresa, uma página por vez, e as coleções dele; o desta conta sem id |
+| `createProduct(product)` / `updateProduct(id, product)` / `deleteProducts(ids)` | Adicionar, substituir e remover produtos do catálogo desta conta |
 | `getCommunities()` | As comunidades de que esta conta participa |
+| `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Texto, ou uma imagem ou um vídeo, que o WhatsApp publica em `at`, e o cancelamento até lá |
+| `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | O nome de usuário desta conta, e a chave que as pessoas precisam além dele |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Quem tem um nome de usuário, como id LID canônico, e os nomes de usuário de contatos; `contact.username` e `message.senderUsername` mostram o que o WhatsApp compartilhou |
+| `getAgents()` / `getChatAssignment(chatId)` / `getAssignedChats(agent)` / `assignChat(chatId, agent)` / `unassignChat(chatId)` | Conversas do WhatsApp Business e os atendentes a que estão atribuídas; `agentUpdate` e `chatAssignmentUpdate` acompanham as mudanças |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
 | `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
 
@@ -401,7 +409,11 @@ de escondê-las atrás do `raw`:
 | Capacidade | O que cobre |
 |---|---|
 | `createCommunity` / `readCommunity` / `listCommunities` | Comunidades, os grupos que seguram grupos |
+| `scheduleMessage` | Mensagens que o WhatsApp publica mais tarde |
+| `usernames` | Nomes de usuário, desta conta e de outras pessoas |
+| `assignChats` | Atribuir conversas do WhatsApp Business a atendentes |
 | `readCatalog` | Catálogos de empresas, desta conta ou de outra |
+| `manageCatalog` | Adicionar, editar e remover produtos do catálogo desta conta |
 | `createNewsletter` / `readNewsletter` | Canais, por id ou código de convite |
 | `joinGroup` | Entrar num grupo por código de convite |
 | `previewInvite` | Espiar um grupo antes de entrar |
@@ -462,13 +474,14 @@ A lista nativa é derivada do próprio `BaileysEventMap` do Baileys, e uma
 checagem em tempo de compilação quebra o build nomeando qualquer evento que a
 dependência acrescentar e este pacote não tiver listado.
 
-Quatro eventos não vêm de evento nenhum do Baileys:
+Cinco eventos não vêm de evento nenhum do Baileys:
 
 | Evento | Carrega |
 |---|---|
 | `passkeyChallenge` | O WhatsApp pediu a passkey da conta e não há signer configurado |
 | `passkeyResult` | Como um pareamento por passkey terminou |
 | `pollVote` | Alguém votou numa enquete, com a apuração inteira |
+| `eventResponse` | A resposta de uma pessoa a um evento: `going`, `notGoing` ou `maybe`. Uma resposta posterior a substitui |
 | `interactiveReply` | `{ response, message }` quando alguém toca num botão, numa linha de lista ou num native flow |
 
 ```typescript

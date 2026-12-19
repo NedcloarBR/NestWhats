@@ -5545,8 +5545,8 @@ __metadata:
     "@types/node": "npm:22.19.19"
     "@types/qrcode": "npm:^1.5.6"
     "@types/ws": "npm:8.18.1"
-    baileys: "npm:7.2.1"
-    baileys-voip: "npm:0.1.1"
+    baileys: "npm:7.2.4"
+    baileys-voip: "npm:0.1.2"
     better-sqlite3: "npm:11.10.0"
     nestwhats: "workspace:*"
     qrcode: "npm:^1.5.4"
@@ -5558,8 +5558,8 @@ __metadata:
   peerDependencies:
     "@nestjs/common": ^10.2.0 || ^11.0.0 || ^12.0.0
     "@nestjs/core": ^10.2.0 || ^11.0.0 || ^12.0.0
-    baileys: ^7.2.1
-    baileys-voip: ^0.1.1
+    baileys: ^7.2.4
+    baileys-voip: ^0.1.2
     better-sqlite3: ^11.0.0 || ^12.11.1
     nestwhats: ^4.1.0
     node-datachannel: ">=0.33.6"
@@ -8297,9 +8297,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"baileys-voip@npm:0.1.1":
-  version: 0.1.1
-  resolution: "baileys-voip@npm:0.1.1"
+"baileys-voip@npm:0.1.2":
+  version: 0.1.2
+  resolution: "baileys-voip@npm:0.1.2"
   dependencies:
     qrcode-terminal: "npm:0.12.0"
     ws: "npm:8.23.0"
@@ -8311,13 +8311,13 @@ __metadata:
       optional: true
   bin:
     baileys-voip-tester: dist/tester/server.js
-  checksum: 10c0/e6df6f7be8385a49ae5b1a085930039f1d8119781ab40f9a11f0218f9102f2dc352fad22c43af35c1aaf4857a3b0e57de0ad352c8fa853ecb238322087d1b9a0
+  checksum: 10c0/3d435084224132d7ef8c376681a737b353738a1d401967547d90ac5e08ae73d9ed06bfb53598bf5adf94d8d8420d317f5351338955292c80572bc155bc8e2814
   languageName: node
   linkType: hard
 
-"baileys@npm:7.2.1":
-  version: 7.2.1
-  resolution: "baileys@npm:7.2.1"
+"baileys@npm:7.2.4":
+  version: 7.2.4
+  resolution: "baileys@npm:7.2.4"
   dependencies:
     "@cacheable/node-cache": "npm:^1.4.0"
     "@hapi/boom": "npm:^9.1.3"
@@ -8346,7 +8346,7 @@ __metadata:
       optional: true
     sharp:
       optional: true
-  checksum: 10c0/926be8496ba02faed7c49e51a87601918070d005654a9ed348b93d5a94a61b999ba411ee7f6f655c717cb235fdf177b7a442702b7298dc015a6bad8a0aba74fb
+  checksum: 10c0/e5f7e509721974475401a2d78ef6f851b6b0b940440306b86cf5efab9f29b2c988689af24906ce7f7bec06c39d9fe5560cba0153712c01a637280c0858b38555
   languageName: node
   linkType: hard
 

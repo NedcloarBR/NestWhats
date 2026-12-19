@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { proto, useMultiFileAuthState } from "baileys";
@@ -119,6 +120,27 @@ describe.each(stores)("%s store", (_, makeStore) => {
 });
 
 describe("SqliteAuthStore", () => {
+	// Node 20 has no `node:sqlite`; the package supports it, the driver does not.
+	it.skipIf(!isBuiltin("node:sqlite"))(
+		"runs on node:sqlite, and better-sqlite3 reads what it wrote",
+		async () => {
+			const builtIn = new SqliteAuthStore({ dir, driver: "node:sqlite" });
+			const session = await builtIn.open("a");
+			session.state.creds.me = { id: "5511999998888:1@s.whatsapp.net" };
+			await session.saveCreds();
+			await session.close();
+
+			const reopened = await new SqliteAuthStore({
+				dir,
+				driver: "better-sqlite3",
+			}).open("a");
+			expect(reopened.state.creds.me?.id).toBe(
+				"5511999998888:1@s.whatsapp.net",
+			);
+			await reopened.close();
+		},
+	);
+
 	it("deletes the database and its WAL files on remove", async () => {
 		const store = new SqliteAuthStore({ dir });
 		const session = await store.open("a");

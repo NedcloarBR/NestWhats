@@ -30,7 +30,7 @@ This package connects [NestWhats](https://www.npmjs.com/package/nestwhats) to Wh
 > **It is not guaranteed you will not be blocked by using this method. WhatsApp does not allow bots or unofficial clients on their platform, so this shouldn't be considered totally safe.**
 
 > [!NOTE]
-> Tested against `baileys` **7.2.1**; the peer range is `^7.2.1`. 6.x is a different API and is not supported.
+> Tested against `baileys` **7.2.4**; the peer range is `^7.2.4`, since 7.2.2 fixed a security issue. 6.x is a different API and is not supported.
 
 ## ⬇️ Installation
 
@@ -50,7 +50,7 @@ Baileys is published as `baileys`, and mirrored as `@whiskeysockets/baileys`. Th
 1.x depended on `@whiskeysockets/baileys`. Swap the package and the imports; nothing else changes, and sessions carry over:
 
 ```bash
-$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.1
+$ npm uninstall @whiskeysockets/baileys && npm i baileys@^7.2.4
 ```
 
 ```diff
@@ -98,7 +98,11 @@ What Baileys has that the core has no name for is added to the vocabulary rather
 | `createCommunity` | `createCommunity(subject, description)` | Starts a community — a group that holds groups. Comes back as a chat with the group and community operations on it. |
 | `readCommunity` | `getCommunity(id)` | Fetches a community this account is in, as the same chat. `undefined` otherwise. |
 | `listCommunities` | `getCommunities()` | The communities this account is in, as chats. |
-| `readCatalog` | `getCatalog(businessId?, { limit, cursor }?)` | One page of a business's products — this account's when the id is omitted — and the `nextCursor` for the next page. `getCollections(businessId?, limit?)` gives the catalog's collections. Creating and editing products is not offered: WhatsApp moved it to a service Baileys does not speak yet. |
+| `scheduleMessage` | `scheduleMessage(chatId, content, at)` | Text, or one image or video, that WhatsApp posts at `at` (a `Date` or unix seconds). `unscheduleMessage(chatId, messageId)` cancels it until then. Baileys keeps what cancelling needs in `scheduledMessageCache`, in memory unless you pass a persistent store in the options. Scheduled messages from others reach `messageUpsert` once posted. |
+| `usernames` | `getUsername()` | This account's username, whether it is active or reserved, and its key — the PIN people need besides the username to start a chat. `setUsername`, `removeUsername`, `checkUsernameAvailability` (with suggestions), `setUsernameKey` and `removeUsernameKey` change them. `resolveUsername(username, key?)` answers who has one, as a canonical LID id, or `{ keyRequired: true }`; `getUsernames(...ids)` asks for contacts' usernames, and `contact.username` shows what WhatsApp has shared. As numbers become private, a username is how people find an account. |
+| `assignChats` | `assignChat(chatId, agent)` | Hands a WhatsApp Business chat to one of the account's agents — its devices — and `unassignChat` takes it back. `getAgents()`, `getChatAssignment(chatId)` and `getAssignedChats(agent)` read them; `agentUpdate` and `chatAssignmentUpdate` follow the changes made anywhere. |
+| `readCatalog` | `getCatalog(businessId?, { limit, cursor }?)` | One page of a business's products — this account's when the id is omitted — and the `nextCursor` for the next page. `getCollections(businessId?, limit?)` gives the catalog's collections. |
+| `manageCatalog` | `createProduct(product)` | Adds a product to this account's catalog: name, description, price, currency and images, plus `retailerId`, `url`, `isHidden` and `originCountryCode`. `updateProduct(id, product)` replaces one, and `deleteProducts(...ids)` removes them and answers how many went. |
 | `createNewsletter` | `createNewsletter(name, description?)` | Starts a channel. Comes back as a `BaileysNewsletter`. |
 | `readNewsletter` | `getNewsletter(idOrInviteCode)` | Fetches a channel by canonical `…@newsletter` id, or by the invite code after `whatsapp.com/channel/` for one this account does not follow yet. |
 | `joinGroup` | `joinGroup(inviteCode)` | Joins a group by its invite code and answers the canonical id. |
@@ -122,7 +126,7 @@ if (community?.createLinkedGroup) {
 }
 ```
 
-A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `post(content, { subscriberOnly })`, `editPost(post, text)`, `deletePost(post)`, `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
+A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `post(content, { subscriberOnly })`, `editPost(post, text)`, `deletePost(post)`, `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, `channelHandle`, `role` (what this account is to the channel), and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
 
 ```typescript
 const channel = await client.getNewsletter('0029VaAbCdEfGhIjKlMnOp');  // invite code
@@ -241,7 +245,7 @@ By default each client keeps its credentials in a `session-<name>` folder inside
 
 | Store | For |
 |---|---|
-| `SqliteAuthStore({ dir })` | Baileys' own `useSqliteAuthState`, one `session-<name>.sqlite` per client. Atomic and safe across processes. Needs `better-sqlite3`. |
+| `SqliteAuthStore({ dir, driver? })` | Baileys' own `useSqliteAuthState`, one `session-<name>.sqlite` per client. Atomic and safe across processes. Runs on `better-sqlite3` when it is installed, otherwise on Node's built-in `node:sqlite` (Node 22.13+); `driver` picks one. Both read the same files. |
 | `createAuthStore({ … })` | The database the application already uses, through its own ORM or client. |
 | `MemoryAuthStore()` | Tests and throwaway clients: nothing survives a restart. |
 | `MultiFileAuthStore({ dir })` | The default. Development only. |
@@ -350,9 +354,6 @@ public answer(@Param('name') name: string, @Body() assertion: WebAuthnAssertion)
 
 Everything else — the ephemeral identity, the nonce commitment, the encrypted pairing request — is the adapter's, in `PasskeyHandshake`. A challenge nobody answers only times out and is logged, so leaving both paths unconfigured costs nothing on accounts that do not need a passkey. The flow has been observed in the field on the pairing-code login; on a QR login it is wired identically (`phoneNumber` is then absent from the context) but has not been seen to fire — WhatsApp may simply never ask there, since the phone approves a QR itself.
 
-> [!WARNING]
-> Baileys, 7.2.1 included, can abort a link-code or passkey pairing with `Invalid buffer` when WhatsApp sends a `link_code_companion_reg` notification without the pairing payload. Upstream [PR #2681](https://github.com/WhiskeySockets/Baileys/pull/2681) made it wait for the complete one and was closed without merging; if you hit it, apply that patch to your Baileys install.
-
 ### Linked device identity
 
 `deviceName` and `browserName` genuinely work here — they become Baileys' `browser` triple through `Browsers.ubuntu(…)` — unlike in the whatsapp-web.js adapter, where WhatsApp Web dropped the module they were written through:
@@ -364,7 +365,7 @@ new NestWhatsClientConfig(BaileysAdapterFactory, {
 })
 ```
 
-They are applied while pairing, so an already-linked client keeps its name until it links again.
+They are applied while pairing, so an already-linked client keeps its name until it links again. A pairing code works with any name: WhatsApp refuses unknown browser names in the code request, so Baileys asks as Chrome on macOS and sends the configured name separately.
 
 ### Logging
 
@@ -403,10 +404,11 @@ Adapter-only events, from no Baileys event:
 
 - `passkeyChallenge` and `passkeyResult`, for pairing by passkey.
 - `pollVote` — the whole tally after a vote, which needs the poll's options, so it fires only while that poll is still in the message cache.
+- `eventResponse` — one person's answer to an event: `{ messageId, chatId, responderId, answer, extraGuests }`, with `answer` as `going`, `notGoing` or `maybe`. A later answer from the same person replaces it.
 - `interactiveReply` — `{ response, message }` when someone taps a button, a list row or a native flow. The reply is also an ordinary `messageUpsert`; `response` is Baileys' one shape for every kind of answer.
 - With the `voip` option: `incomingCall`, `missedCall`, `callEndedElsewhere`, `groupCallNotice` and `voipError`. See [Calls](#-calls).
 
-Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`.
+Platform-specific events: `credsUpdate`, `messagingHistorySet`, `messagingHistoryStatus`, `chatsUpsert`, `chatsUpdate`, `lidMappingUpdate`, `chatsDelete`, `contactsUpsert`, `contactsUpdate`, `messagesDelete`, `messagesUpdate`, `messagesMediaUpdate`, `messagesUpsert`, `messagesReaction`, `messageReceiptUpdate`, `groupsUpsert`, `groupsUpdate`, `groupParticipantsUpdate`, `groupJoinRequest`, `groupMemberTagUpdate`, `blocklistSet`, `blocklistUpdate`, `call`, `labelsEdit`, `labelsAssociation`, `newsletterReaction`, `newsletterView`, `newsletterParticipantsUpdate`, `newsletterSettingsUpdate`, `messageCappingUpdate`, `chatsLock`, `settingsUpdate`, `agentUpdate`, `chatAssignmentUpdate`.
 
 ### The portable events, derived
 
@@ -443,8 +445,11 @@ export class StoryService {
 | `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy. Both images or both videos; making the smaller one is up to you. |
 | `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album. Returns the album message, then each item. |
 | `sendImagePoll(chatId, { name, options: [{ name, image }] })` | A poll whose options are pictures. Votes arrive as `pollVote`. |
+| `sendEvent(chatId, { name, startsAt, endsAt?, location?, call? })` | An event people answer going, not going or maybe. Answers arrive as `eventResponse`. |
+| `sendSticker(chatId, sticker, { sound?, isAnimated? })` | A sticker, with a sound when one is given: Ogg Opus or MP4/M4A, at most 1 MB and 30 seconds. Whether it is animated is read from the WebP. |
+| `sendStickerPack(chatId, { name, publisher, cover, stickers: [{ image, emojis? }] })` | Up to 60 stickers that recipients open and save as one pack. The cover needs `sharp` or `jimp` unless it is a PNG. |
 | `sendInteractive(chatId, { body, nativeFlow \| carousel })` | Native flow buttons — quick replies (up to 10) or call-to-action buttons (up to 3), never both — or a carousel of cards. |
-| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or the older reply buttons. |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or reply buttons. Since Baileys 7.2.4 reply buttons go out as native flow quick replies, which every client renders, and the answer reaches `interactiveReply` with `type: 'template'`. |
 | `postStatus(content, { audience, mentions })` | A status, mentioning up to five contacts or groups; each gets a notice pointing at it. |
 | `postGroupStatus(groupId, content, { backgroundColor, font })` | A status only the group's members see. React to or delete it through the returned message. |
 | `sendGroupHistory(groupId, receivers, options)` | Sends the group's recent messages to new members. Picks from the remembered messages unless `messages` is passed. |
@@ -455,7 +460,12 @@ export class StoryService {
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a contact known only by a LID for their number, or shares this account's. |
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
+| `createProduct(product)` / `updateProduct(id, product)` / `deleteProducts(ids)` | This account's catalog: adding, replacing and removing products. |
 | `getCommunities()` | The communities this account is in. |
+| `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | A message WhatsApp posts later, and cancelling it before then. |
+| `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username and its key. |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, and contacts' usernames. `contact.username` and `message.senderUsername` show what WhatsApp shared. `validateUsername(name)`, exported by the package, names the rule a username breaks. |
+| `getAgents()` / `getChatAssignment(chatId)` / `getAssignedChats(agent)` / `assignChat(chatId, agent)` / `unassignChat(chatId)` | WhatsApp Business chats and the agents they are assigned to. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
 ```typescript
@@ -636,7 +646,7 @@ Learned from [Baileys' own documentation](https://baileys.wiki), and worth knowi
 - **A malformed chat modification can log the account out of every device.** That is why `archive`, `markRead`, `clearMessages` and `delete` refuse without a marker rather than sending something incomplete.
 - **Appearing online silences the phone.** WhatsApp treats a connected client as the active session, so the paired phone stops getting push notifications. `markOnlineOnConnect: false` avoids it.
 - **History depends on the device identity.** A desktop `deviceName` makes WhatsApp send considerably more history than a mobile one; `syncFullHistory` decides how much of it is asked for, at the cost of startup time and memory.
-- **Media expires on WhatsApp's servers.** `message.downloadMedia()` asks the phone to re-upload once and answers `undefined` when even that fails, rather than throwing.
+- **Media expires on WhatsApp's servers.** `message.downloadMedia()` asks the phone to re-upload once and answers `undefined` when even that fails, rather than throwing. A received sticker pack downloads as a ZIP.
 - **Invite codes are codes, not URLs.** Pass the part after `chat.whatsapp.com/`.
 
 ## 📖 License

@@ -20,6 +20,7 @@ export const MESSAGE_TYPE_MAP: Partial<
 	ptvMessage: NestWhatsMessageType.Video,
 	audioMessage: NestWhatsMessageType.Audio,
 	stickerMessage: NestWhatsMessageType.Sticker,
+	stickerPackMessage: NestWhatsMessageType.Sticker,
 	documentMessage: NestWhatsMessageType.Document,
 	locationMessage: NestWhatsMessageType.Location,
 	liveLocationMessage: NestWhatsMessageType.Location,

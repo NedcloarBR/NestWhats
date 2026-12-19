@@ -58,6 +58,46 @@ describe("catalogs", () => {
 	});
 });
 
+describe("products", () => {
+	it("creates, updates and deletes products of this account's catalog", async () => {
+		const image = { data: Buffer.from("jpg"), mimetype: "image/jpeg" };
+		const productCreate = vi.fn().mockResolvedValue({ id: "p1" });
+		const productUpdate = vi.fn().mockResolvedValue({ id: "p1" });
+		const productDelete = vi.fn().mockResolvedValue({ deleted: 2 });
+		const adapter = adapterWith({
+			productCreate,
+			productUpdate,
+			productDelete,
+		});
+		const product = {
+			name: "Mug",
+			description: "Blue",
+			price: 19.9,
+			currency: "BRL",
+			images: [image],
+		};
+		await adapter.createProduct({ ...product, originCountryCode: "BR" });
+		await adapter.updateProduct("p1", product);
+		expect(await adapter.deleteProducts("p1", "p2")).toBe(2);
+		expect(productCreate).toHaveBeenCalledWith({
+			name: "Mug",
+			description: "Blue",
+			price: 19.9,
+			currency: "BRL",
+			originCountryCode: "BR",
+			images: [image.data],
+		});
+		expect(productUpdate).toHaveBeenCalledWith("p1", {
+			name: "Mug",
+			description: "Blue",
+			price: 19.9,
+			currency: "BRL",
+			images: [image.data],
+		});
+		expect(productDelete).toHaveBeenCalledWith(["p1", "p2"]);
+	});
+});
+
 describe("communities", () => {
 	it("lists the communities this account is in", async () => {
 		const communityFetchAllParticipating = vi.fn().mockResolvedValue({

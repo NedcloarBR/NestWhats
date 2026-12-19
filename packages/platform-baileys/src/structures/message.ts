@@ -127,6 +127,17 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		return toCanonicalJid(this.nativeJid);
 	}
 
+	/**
+	 * The sender's WhatsApp username, when they have one and WhatsApp sent it
+	 * with the message. Not set on this account's own messages.
+	 */
+	public get senderUsername(): string | undefined {
+		const { participant, participantUsername, remoteJidUsername, fromMe } =
+			this.raw.key;
+		if (participant) return participantUsername ?? undefined;
+		return fromMe ? undefined : (remoteJidUsername ?? undefined);
+	}
+
 	public get fromMe() {
 		return !!this.raw.key.fromMe;
 	}
@@ -247,13 +258,13 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		const data = await downloadMediaMessage(
 			this.raw,
 			"buffer",
-			{},
+			{ agent: this.handle.fetchAgent },
 			{
 				logger: this.handle.baileysLogger,
 				reuploadRequest: this.handle.socket.updateMediaMessage,
 			},
 		).catch(() => undefined);
-		return data ? toNestWhatsMedia(data, media.content) : undefined;
+		return data ? toNestWhatsMedia(data, media) : undefined;
 	}
 
 	/**
@@ -268,14 +279,14 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		const stream = await downloadMediaMessage(
 			this.raw,
 			"stream",
-			{},
+			{ agent: this.handle.fetchAgent },
 			{
 				logger: this.handle.baileysLogger,
 				reuploadRequest: this.handle.socket.updateMediaMessage,
 			},
 		).catch(() => undefined);
 		if (!stream) return undefined;
-		const { mimetype, filename } = mediaMetadata(media.content);
+		const { mimetype, filename } = mediaMetadata(media);
 		return { stream, mimetype, filename, size: mediaSize(media.content) };
 	}
 
