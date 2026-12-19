@@ -56,6 +56,16 @@ export class BaileysNewsletter {
 		return this.raw.verification === "VERIFIED";
 	}
 
+	/** The channel's username-style handle, when it has one. */
+	public get channelHandle() {
+		return this.raw.thread_metadata?.handle ?? undefined;
+	}
+
+	/** What this account is to the channel: owner, admin, subscriber or guest. */
+	public get role() {
+		return this.raw.viewer_metadata?.role;
+	}
+
 	public get isMuted() {
 		return this.raw.mute_state === "ON";
 	}
