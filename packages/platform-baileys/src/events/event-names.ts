@@ -104,6 +104,7 @@ export const ADAPTER_OWN_EVENTS = [
 	"passkeyChallenge",
 	"passkeyResult",
 	"pollVote",
+	"eventResponse",
 	"interactiveReply",
 	"incomingCall",
 	"callRefused",

@@ -12,6 +12,7 @@ import {
 	getAggregateVotesInPollMessage,
 	getContentType,
 	getInteractiveResponse,
+	getKeyAuthor,
 	isGroupStatusMessage,
 	isJidGroup,
 	isJidNewsletter,
@@ -84,6 +85,7 @@ import {
 	BaileysChat,
 	BaileysContact,
 	type BaileysContactUsername,
+	type BaileysEventResponse,
 	type BaileysInteractiveReply,
 	type BaileysLogger,
 	BaileysMessage,
@@ -98,6 +100,7 @@ import {
 	type BaileysUsernameInfo,
 	sendAndWrap,
 	toCanonicalJid,
+	toEventAnswer,
 	toNativeJid,
 	toPrivacySettings,
 	toSendContent,
@@ -297,14 +300,17 @@ interface PendingPasskey {
 
 /**
  * Content kinds that arrive through `messages.upsert` without being a message
- * anyone would reply to: reactions, poll votes, protocol traffic other than a
- * revoke, and the sealed placeholder of a scheduled message, which Baileys
- * upserts again, readable and under the same key, when it is posted. They
- * still reach handlers through the native `messagesUpsert` event, untouched.
+ * anyone would reply to: reactions, poll votes, event answers, protocol
+ * traffic other than a revoke, and the sealed placeholder of a scheduled
+ * message, which Baileys upserts again, readable and under the same key, when
+ * it is posted. They still reach handlers through the native `messagesUpsert`
+ * event, untouched.
  */
 const NOT_A_MESSAGE = new Set<keyof proto.IMessage>([
 	"reactionMessage",
+	"encReactionMessage",
 	"pollUpdateMessage",
+	"encEventResponseMessage",
 	"senderKeyDistributionMessage",
 	"secretEncryptedMessage",
 	"conditionalRevealMessage",
@@ -887,6 +893,9 @@ export class BaileysAdapter
 			if (update.pollUpdates?.length) {
 				this.emitPollVote(key, update.pollUpdates);
 			}
+			for (const response of update.eventResponses ?? []) {
+				this.emitEventResponse(key, response);
+			}
 			if (!key.fromMe || !key.id || !key.remoteJid) continue;
 			const status = toMessageStatus(update.status);
 			if (!status) continue;
@@ -938,6 +947,36 @@ export class BaileysAdapter
 			chatId: toCanonicalJid(key.remoteJid),
 			results,
 		} satisfies BaileysPollVote);
+	}
+
+	/**
+	 * Baileys emits the decrypted answer as `response`, outside the protobuf
+	 * type, where a stored one keeps it in `eventResponseMessage`.
+	 */
+	private emitEventResponse(
+		key: WAMessageKey,
+		update: proto.IEventResponse & {
+			response?: proto.Message.IEventResponseMessage;
+		},
+	): void {
+		const { eventResponseMessageKey } = update;
+		const response = update.response ?? update.eventResponseMessage;
+		const answer = toEventAnswer(response?.response);
+		if (!key.id || !key.remoteJid || !eventResponseMessageKey || !answer) {
+			return;
+		}
+		const me = this.user;
+		const responder = getKeyAuthor(
+			eventResponseMessageKey,
+			me ? jidNormalizedUser(me.id) : undefined,
+		);
+		this.emit("eventResponse", {
+			messageId: key.id,
+			chatId: toCanonicalJid(key.remoteJid),
+			responderId: toCanonicalJid(responder),
+			answer,
+			extraGuests: response?.extraGuestCount ?? 0,
+		} satisfies BaileysEventResponse);
 	}
 
 	private onReceiptUpdate(

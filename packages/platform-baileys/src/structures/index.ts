@@ -2,6 +2,7 @@ export * from "./business-agent.js";
 export * from "./catalog.js";
 export * from "./chat.js";
 export * from "./contact.js";
+export * from "./event.js";
 export * from "./group-status.js";
 export * from "./interactive.js";
 export * from "./jid.js";

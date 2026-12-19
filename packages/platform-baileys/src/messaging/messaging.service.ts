@@ -27,6 +27,7 @@ import {
 	type BaileysCatalogPage,
 	type BaileysChat,
 	type BaileysContactUsername,
+	type BaileysEventInvite,
 	type BaileysMessage,
 	type BaileysProduct,
 	type BaileysProductInput,
@@ -43,6 +44,7 @@ import {
 	type StickerPack,
 	sendAlbum,
 	sendAndWrap,
+	sendEvent,
 	sendHdMedia,
 	sendImagePoll,
 	sendInteractive,
@@ -172,6 +174,19 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			this.getBaileysAdapter(options?.client),
 			toNativeJid(chatId),
 			poll,
+		);
+	}
+
+	/** An event people answer going, not going or maybe. Answers arrive as `eventResponse`. */
+	public sendEvent(
+		chatId: string,
+		event: BaileysEventInvite,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendEvent(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			event,
 		);
 	}
 
