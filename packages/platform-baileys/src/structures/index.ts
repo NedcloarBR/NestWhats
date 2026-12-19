@@ -1,3 +1,4 @@
+export * from "./business-agent.js";
 export * from "./catalog.js";
 export * from "./chat.js";
 export * from "./contact.js";

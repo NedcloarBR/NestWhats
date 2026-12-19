@@ -21,6 +21,7 @@ import type {
 } from "../adapter.js";
 import type { WebAuthnAssertion } from "../passkey/index.js";
 import {
+	type BaileysBusinessAgent,
 	type BaileysCatalogCollection,
 	type BaileysCatalogOptions,
 	type BaileysCatalogPage,
@@ -222,6 +223,44 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			chatId,
 			messageId,
 		);
+	}
+
+	/** The devices of this WhatsApp Business account that can take chats. */
+	public getAgents(
+		options?: MessagingOptions,
+	): Promise<BaileysBusinessAgent[]> {
+		return this.getBaileysAdapter(options?.client).getAgents();
+	}
+
+	/** Who a chat is assigned to; `undefined` when nobody. */
+	public getChatAssignment(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<BaileysBusinessAgent | undefined> {
+		return this.getBaileysAdapter(options?.client).getChatAssignment(chatId);
+	}
+
+	/** The chats assigned to an agent. */
+	public getAssignedChats(
+		agent: string | BaileysBusinessAgent,
+		options?: MessagingOptions,
+	): Promise<string[]> {
+		return this.getBaileysAdapter(options?.client).getAssignedChats(agent);
+	}
+
+	public assignChat(
+		chatId: string,
+		agent: string | BaileysBusinessAgent,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).assignChat(chatId, agent);
+	}
+
+	public unassignChat(
+		chatId: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).unassignChat(chatId);
 	}
 
 	/** This account's username, its state and its key. */

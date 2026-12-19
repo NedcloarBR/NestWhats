@@ -77,6 +77,7 @@ import {
 import { withPortableErrors } from "./portable-errors.js";
 import { SocketHealthCheck } from "./socket-health.js";
 import {
+	type BaileysBusinessAgent,
 	type BaileysCatalogCollection,
 	type BaileysCatalogOptions,
 	type BaileysCatalogPage,
@@ -1775,6 +1776,41 @@ export class BaileysAdapter
 			id: toCanonicalJid(id),
 			username,
 		}));
+	}
+
+	/**
+	 * `assignChats` — a Baileys-only capability, registered by this package.
+	 * The devices of this WhatsApp Business account that can take chats.
+	 */
+	public getAgents(): Promise<BaileysBusinessAgent[]> {
+		return this.socket.getAgents();
+	}
+
+	/** Who a chat is assigned to; `undefined` when nobody. */
+	public getChatAssignment(
+		chatId: string,
+	): Promise<BaileysBusinessAgent | undefined> {
+		return this.socket.getChatAssignment(toNativeJid(chatId));
+	}
+
+	/** The chats assigned to an agent, as canonical ids. */
+	public async getAssignedChats(
+		agent: string | BaileysBusinessAgent,
+	): Promise<string[]> {
+		const chats = await this.socket.getAssignedChats(agent);
+		return chats.map(toCanonicalJid);
+	}
+
+	/** Hands a chat to an agent, by the agent or its id. */
+	public async assignChat(
+		chatId: string,
+		agent: string | BaileysBusinessAgent,
+	): Promise<void> {
+		await this.socket.assignChat(toNativeJid(chatId), agent);
+	}
+
+	public async unassignChat(chatId: string): Promise<void> {
+		await this.socket.unassignChat(toNativeJid(chatId));
 	}
 
 	/** `listCommunities` — a Baileys-only capability, registered by this package. */
