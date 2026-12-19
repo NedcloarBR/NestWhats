@@ -216,6 +216,7 @@ portável não tem como dizer:
 | `getPhoneNumber(id)` / `getLid(id)` | A outra metade de um par LID ↔ telefone, do que a conta tem guardado |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | O catálogo de uma empresa, uma página por vez, e as coleções dele; o desta conta sem id |
 | `getCommunities()` | As comunidades de que esta conta participa |
+| `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Texto, ou uma imagem ou um vídeo, que o WhatsApp publica em `at`, e o cancelamento até lá |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
 | `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
 
@@ -401,6 +402,7 @@ de escondê-las atrás do `raw`:
 | Capacidade | O que cobre |
 |---|---|
 | `createCommunity` / `readCommunity` / `listCommunities` | Comunidades, os grupos que seguram grupos |
+| `scheduleMessage` | Mensagens que o WhatsApp publica mais tarde |
 | `readCatalog` | Catálogos de empresas, desta conta ou de outra |
 | `createNewsletter` / `readNewsletter` | Canais, por id ou código de convite |
 | `joinGroup` | Entrar num grupo por código de convite |

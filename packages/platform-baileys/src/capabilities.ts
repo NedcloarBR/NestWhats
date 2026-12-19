@@ -22,6 +22,8 @@ declare module "nestwhats" {
 		readCommunity: "getCommunity";
 		/** `getCommunities` — the communities this account belongs to. */
 		listCommunities: "getCommunities";
+		/** `scheduleMessage` — a message WhatsApp posts later, which can be cancelled until then. */
+		scheduleMessage: "scheduleMessage";
 		/** `getCatalog` — a business's products, this account's or another's. */
 		readCatalog: "getCatalog";
 		/** `joinGroup` — joining a group by invite code. */
@@ -47,6 +49,7 @@ registerCapability("readNewsletter", "getNewsletter");
 registerCapability("readCommunity", "getCommunity");
 registerCapability("listCommunities", "getCommunities");
 registerCapability("readCatalog", "getCatalog");
+registerCapability("scheduleMessage", "scheduleMessage");
 registerCapability("joinGroup", "joinGroup");
 registerCapability("previewInvite", "getInviteInfo");
 registerCapability("setDisappearing", "setDefaultDisappearing");

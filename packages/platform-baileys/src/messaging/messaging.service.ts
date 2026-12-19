@@ -191,6 +191,35 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
+	/**
+	 * Sends text, or one image or video, for WhatsApp to post at `at`. See
+	 * {@link BaileysAdapter.scheduleMessage}.
+	 */
+	public scheduleMessage(
+		chatId: string,
+		content: NestWhatsMessageContent,
+		at: Date | number,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return this.getBaileysAdapter(options?.client).scheduleMessage(
+			chatId,
+			content,
+			at,
+		);
+	}
+
+	/** Cancels a scheduled message before WhatsApp posts it. */
+	public unscheduleMessage(
+		chatId: string,
+		messageId: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).unscheduleMessage(
+			chatId,
+			messageId,
+		);
+	}
+
 	/** One page of a business's catalog; this account's when `businessId` is omitted. */
 	public getCatalog(
 		businessId?: string,

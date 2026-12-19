@@ -290,15 +290,17 @@ interface PendingPasskey {
 
 /**
  * Content kinds that arrive through `messages.upsert` without being a message
- * anyone would reply to: reactions, poll votes, and protocol traffic other
- * than a revoke. They still reach handlers through the native
- * `messagesUpsert` event, untouched.
+ * anyone would reply to: reactions, poll votes, protocol traffic other than a
+ * revoke, and the sealed placeholder of a scheduled message, which Baileys
+ * upserts again, readable and under the same key, when it is posted. They
+ * still reach handlers through the native `messagesUpsert` event, untouched.
  */
 const NOT_A_MESSAGE = new Set<keyof proto.IMessage>([
 	"reactionMessage",
 	"pollUpdateMessage",
 	"senderKeyDistributionMessage",
 	"secretEncryptedMessage",
+	"conditionalRevealMessage",
 ]);
 
 /**
@@ -1164,6 +1166,46 @@ export class BaileysAdapter
 		media: NestWhatsMedia,
 	): Promise<BaileysMessage> {
 		return sendAndWrap(this, toNativeJid(chatId), toSendContent(media));
+	}
+
+	/**
+	 * `scheduleMessage` — a Baileys-only capability, registered by this package.
+	 * The message is encrypted and sent now, and WhatsApp posts it at `at`.
+	 * Only text, or one image or video, in a private chat or a group.
+	 */
+	public async scheduleMessage(
+		chatId: string,
+		content: NestWhatsMessageContent,
+		at: Date | number,
+	): Promise<BaileysMessage> {
+		if (
+			typeof content !== "string" &&
+			!/^(image|video)\//.test(content.mimetype)
+		) {
+			throw new Error(
+				`[NestWhats] Only text, an image or a video can be scheduled, not ${content.mimetype}`,
+			);
+		}
+		return sendAndWrap(this, toNativeJid(chatId), toSendContent(content), {
+			scheduledTimestamp: at,
+		});
+	}
+
+	/**
+	 * Cancels a message from {@link scheduleMessage} before it is posted. Baileys
+	 * keeps what it needs in `scheduledMessageCache`, in memory unless the
+	 * socket options give it a persistent store, so a restart forgets it.
+	 */
+	public async unscheduleMessage(
+		chatId: string,
+		messageId: string,
+	): Promise<void> {
+		const jid = toNativeJid(chatId);
+		await this.socket.unscheduleMessage(jid, {
+			remoteJid: jid,
+			fromMe: true,
+			id: messageId,
+		});
 	}
 
 	public async sendPresence(

@@ -98,6 +98,7 @@ What Baileys has that the core has no name for is added to the vocabulary rather
 | `createCommunity` | `createCommunity(subject, description)` | Starts a community — a group that holds groups. Comes back as a chat with the group and community operations on it. |
 | `readCommunity` | `getCommunity(id)` | Fetches a community this account is in, as the same chat. `undefined` otherwise. |
 | `listCommunities` | `getCommunities()` | The communities this account is in, as chats. |
+| `scheduleMessage` | `scheduleMessage(chatId, content, at)` | Text, or one image or video, that WhatsApp posts at `at` (a `Date` or unix seconds). `unscheduleMessage(chatId, messageId)` cancels it until then. Baileys keeps what cancelling needs in `scheduledMessageCache`, in memory unless you pass a persistent store in the options. Scheduled messages from others reach `messageUpsert` once posted. |
 | `readCatalog` | `getCatalog(businessId?, { limit, cursor }?)` | One page of a business's products — this account's when the id is omitted — and the `nextCursor` for the next page. `getCollections(businessId?, limit?)` gives the catalog's collections. Creating and editing products is not offered: WhatsApp moved it to a service Baileys does not speak yet. |
 | `createNewsletter` | `createNewsletter(name, description?)` | Starts a channel. Comes back as a `BaileysNewsletter`. |
 | `readNewsletter` | `getNewsletter(idOrInviteCode)` | Fetches a channel by canonical `…@newsletter` id, or by the invite code after `whatsapp.com/channel/` for one this account does not follow yet. |
@@ -453,6 +454,7 @@ export class StoryService {
 | `getPhoneNumber(id)` / `getLid(id)` | The other half of a LID ↔ phone pair, from the mappings the account has stored — no network call. `undefined` while WhatsApp has not shared it. |
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
 | `getCommunities()` | The communities this account is in. |
+| `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | A message WhatsApp posts later, and cancelling it before then. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
 ```typescript
