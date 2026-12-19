@@ -1,6 +1,38 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+# [2.2.0](https://github.com/NedcloarBR/NestWhats/compare/platform-baileys-v2.1.0...platform-baileys-v2.2.0) - (2026-12-19)
+
+## Features
+
+- **platform-baileys:** Expose disappearing timer and channel role ([37998f4](https://github.com/NedcloarBR/NestWhats/commit/37998f450760654e4691e4903aaafe75a84f78c6))
+- **platform-baileys:** Send events and report their answers ([fa548d2](https://github.com/NedcloarBR/NestWhats/commit/fa548d27003af1aab640d42c827421c681827ae4))
+- **platform-baileys:** Download received sticker packs ([33c8e4a](https://github.com/NedcloarBR/NestWhats/commit/33c8e4a5d600c35c19c641bbfcc3a71ceab80f7c))
+- **platform-baileys:** Show usernames on contacts and messages ([395afbf](https://github.com/NedcloarBR/NestWhats/commit/395afbfbd0ca276dd4cb89c9932b9dea543193fe))
+- **platform-baileys:** Create, update and delete catalog products ([53282f4](https://github.com/NedcloarBR/NestWhats/commit/53282f4ad0269958d770d0fe50957b602452c933))
+- **platform-baileys:** Send stickers with sound and sticker packs ([127e19c](https://github.com/NedcloarBR/NestWhats/commit/127e19cfa25cd39fac29a81092fddb8369ba9955))
+- **platform-baileys:** Assign business chats to agents ([2da149b](https://github.com/NedcloarBR/NestWhats/commit/2da149bf101a6fed38eccedcdd476149b1c3e22d))
+- **platform-baileys:** Manage and look up usernames ([343ee4e](https://github.com/NedcloarBR/NestWhats/commit/343ee4ea40d351d70364c9ea9d5b6760d2af7d17))
+- **platform-baileys:** Schedule messages and cancel them ([03e3144](https://github.com/NedcloarBR/NestWhats/commit/03e3144de14e4f7bc1b958eba41ebdeb906f3c4e))
+- **platform-baileys:** Run the sqlite auth store on node:sqlite ([dc273f3](https://github.com/NedcloarBR/NestWhats/commit/dc273f350d5a03cc17232beac63550bec49bf1ba))
+
+## Bug Fixes
+
+- **platform-baileys:** Download media through the proxy agent ([721e185](https://github.com/NedcloarBR/NestWhats/commit/721e18528a96804d3374eab42062b61fb4656a12))
+
+## Security
+
+- **platform-baileys:** Update baileys to 7.2.4 and baileys-voip 0.1.2 ([0243470](https://github.com/NedcloarBR/NestWhats/commit/02434704fac1b3483ef41626b7fc8aec1a5dac40))
+
+## Documentation
+
+- **platform-baileys:** Cover events, usernames and sticker packs ([a184bc8](https://github.com/NedcloarBR/NestWhats/commit/a184bc8166d88244fb8e6ad9ffb9e440081eb04a))
+- **platform-baileys:** Describe reply buttons as native flow replies ([2d27c19](https://github.com/NedcloarBR/NestWhats/commit/2d27c19893097f1ee675e3d4dc0d714840f06f20))
+
+## Testing
+
+- **platform-baileys:** Skip node:sqlite test where it is missing ([3aa8e5e](https://github.com/NedcloarBR/NestWhats/commit/3aa8e5eaeaa65a5df2eb57ce4b92ce3f3d71ab97))
+
 # [2.1.0](https://github.com/NedcloarBR/NestWhats/compare/platform-baileys-v2.0.0...platform-baileys-v2.1.0) - (2026-12-11)
 
 ## Features
