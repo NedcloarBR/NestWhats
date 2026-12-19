@@ -466,7 +466,7 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 		);
 	}
 
-	/** The older reply buttons. Answers arrive as `interactiveReply`. */
+	/** Reply buttons, sent as native flow quick replies. Answers arrive as `interactiveReply`. */
 	public sendReplyButtons(
 		chatId: string,
 		replyButtons: ReplyButtonsOptions,

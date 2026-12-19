@@ -207,7 +207,7 @@ no word for:
 | `sendSticker(chatId, sticker, { sound? })` | A sticker, with a sound when one is given |
 | `sendStickerPack(chatId, pack)` | Up to 60 stickers recipients open and save as one pack |
 | `sendInteractive(chatId, content)` | Native flow buttons — quick replies or call-to-action — or a carousel of cards |
-| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or the older reply buttons |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or reply buttons, sent as quick replies every client renders |
 | `postStatus(content, { audience, mentions })` | A status mentioning up to five contacts or groups |
 | `postGroupStatus(groupId, content, options)` | A status only the group's members see |
 | `sendGroupHistory(groupId, receivers, options)` | The group's recent messages, for members who joined after them |

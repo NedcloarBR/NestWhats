@@ -209,7 +209,7 @@ portável não tem como dizer:
 | `sendSticker(chatId, sticker, { sound? })` | Uma figurinha, com som quando um é dado |
 | `sendStickerPack(chatId, pack)` | Até 60 figurinhas que quem recebe abre e salva como um pacote |
 | `sendInteractive(chatId, content)` | Botões de native flow — respostas rápidas ou chamadas para ação — ou um carrossel de cards |
-| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou os botões de resposta antigos |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou botões de resposta, enviados como respostas rápidas que todo cliente mostra |
 | `postStatus(content, { audience, mentions })` | Um status mencionando até cinco contatos ou grupos |
 | `postGroupStatus(groupId, content, options)` | Um status que só os membros do grupo veem |
 | `sendGroupHistory(groupId, receivers, options)` | As mensagens recentes do grupo, para quem entrou depois delas |

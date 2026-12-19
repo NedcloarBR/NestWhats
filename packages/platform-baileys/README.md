@@ -447,7 +447,7 @@ export class StoryService {
 | `sendSticker(chatId, sticker, { sound?, isAnimated? })` | A sticker, with a sound when one is given: Ogg Opus or MP4/M4A, at most 1 MB and 30 seconds. Whether it is animated is read from the WebP. |
 | `sendStickerPack(chatId, { name, publisher, cover, stickers: [{ image, emojis? }] })` | Up to 60 stickers that recipients open and save as one pack. The cover needs `sharp` or `jimp` unless it is a PNG. |
 | `sendInteractive(chatId, { body, nativeFlow \| carousel })` | Native flow buttons — quick replies (up to 10) or call-to-action buttons (up to 3), never both — or a carousel of cards. |
-| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or the older reply buttons. |
+| `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or reply buttons. Since Baileys 7.2.4 reply buttons go out as native flow quick replies, which every client renders, and the answer reaches `interactiveReply` with `type: 'template'`. |
 | `postStatus(content, { audience, mentions })` | A status, mentioning up to five contacts or groups; each gets a notice pointing at it. |
 | `postGroupStatus(groupId, content, { backgroundColor, font })` | A status only the group's members see. React to or delete it through the returned message. |
 | `sendGroupHistory(groupId, receivers, options)` | Sends the group's recent messages to new members. Picks from the remembered messages unless `messages` is passed. |
