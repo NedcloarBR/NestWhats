@@ -264,7 +264,7 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 				reuploadRequest: this.handle.socket.updateMediaMessage,
 			},
 		).catch(() => undefined);
-		return data ? toNestWhatsMedia(data, media.content) : undefined;
+		return data ? toNestWhatsMedia(data, media) : undefined;
 	}
 
 	/**
@@ -286,7 +286,7 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 			},
 		).catch(() => undefined);
 		if (!stream) return undefined;
-		const { mimetype, filename } = mediaMetadata(media.content);
+		const { mimetype, filename } = mediaMetadata(media);
 		return { stream, mimetype, filename, size: mediaSize(media.content) };
 	}
 

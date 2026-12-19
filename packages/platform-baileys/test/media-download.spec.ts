@@ -37,4 +37,20 @@ describe("media downloads", () => {
 			{ agent },
 		]);
 	});
+
+	it("hand a sticker pack back as a ZIP", async () => {
+		download.mockResolvedValue(Buffer.from("zip"));
+		const message = new BaileysMessage(
+			{
+				...raw,
+				message: { stickerPackMessage: { name: "Cats" } },
+			} as WAMessage,
+			handle(),
+		);
+		expect(message.hasMedia).toBe(true);
+		expect(await message.downloadMedia()).toMatchObject({
+			mimetype: "application/zip",
+			filename: "Cats.zip",
+		});
+	});
 });

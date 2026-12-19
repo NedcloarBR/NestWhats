@@ -13,10 +13,16 @@ export const MEDIA_KINDS = [
 	"audioMessage",
 	"documentMessage",
 	"stickerMessage",
+	"stickerPackMessage",
 ] as const;
 
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type MediaContent = NonNullable<proto.IMessage[MediaKind]>;
+
+/** An attachment with the kind it was found under, so the two narrow together. */
+export type FoundMedia = {
+	[K in MediaKind]: { kind: K; content: NonNullable<proto.IMessage[K]> };
+}[MediaKind];
 
 /**
  * The attachment inside a message, looking through the wrappers Baileys puts
@@ -24,12 +30,12 @@ export type MediaContent = NonNullable<proto.IMessage[MediaKind]>;
  */
 export function findMediaContent(
 	message: proto.IMessage | null | undefined,
-): { kind: MediaKind; content: MediaContent } | undefined {
+): FoundMedia | undefined {
 	const content = normalizeMessageContent(message);
 	if (!content) return undefined;
 	for (const kind of MEDIA_KINDS) {
 		const inner = content[kind];
-		if (inner) return { kind, content: inner };
+		if (inner) return { kind, content: inner } as FoundMedia;
 	}
 	return undefined;
 }
@@ -65,15 +71,22 @@ export function mediaSize(content: MediaContent): number | undefined {
  */
 export function toNestWhatsMedia(
 	data: Buffer,
-	content: MediaContent,
+	media: FoundMedia,
 ): NestWhatsMedia {
-	return { data, ...mediaMetadata(content) };
+	return { data, ...mediaMetadata(media) };
 }
 
 /** What the message says about its attachment, without the bytes. */
-export function mediaMetadata(
-	content: MediaContent,
-): Omit<NestWhatsMedia, "data"> {
+export function mediaMetadata(media: FoundMedia): Omit<NestWhatsMedia, "data"> {
+	// A sticker pack downloads as the ZIP of its stickers, and says so nowhere.
+	if (media.kind === "stickerPackMessage") {
+		const { name } = media.content;
+		return {
+			mimetype: "application/zip",
+			filename: name ? `${name}.zip` : undefined,
+		};
+	}
+	const { content } = media;
 	return {
 		mimetype: content.mimetype ?? "application/octet-stream",
 		filename:
