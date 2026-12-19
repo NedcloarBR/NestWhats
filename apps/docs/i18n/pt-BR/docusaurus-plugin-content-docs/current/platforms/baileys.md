@@ -217,6 +217,8 @@ portável não tem como dizer:
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | O catálogo de uma empresa, uma página por vez, e as coleções dele; o desta conta sem id |
 | `getCommunities()` | As comunidades de que esta conta participa |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Texto, ou uma imagem ou um vídeo, que o WhatsApp publica em `at`, e o cancelamento até lá |
+| `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | O nome de usuário desta conta, e a chave que as pessoas precisam além dele |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Quem tem um nome de usuário, como id LID canônico, e os nomes de usuário de contatos; `contact.username` mostra o que o WhatsApp compartilhou |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
 | `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
 
@@ -403,6 +405,7 @@ de escondê-las atrás do `raw`:
 |---|---|
 | `createCommunity` / `readCommunity` / `listCommunities` | Comunidades, os grupos que seguram grupos |
 | `scheduleMessage` | Mensagens que o WhatsApp publica mais tarde |
+| `usernames` | Nomes de usuário, desta conta e de outras pessoas |
 | `readCatalog` | Catálogos de empresas, desta conta ou de outra |
 | `createNewsletter` / `readNewsletter` | Canais, por id ou código de convite |
 | `joinGroup` | Entrar num grupo por código de convite |

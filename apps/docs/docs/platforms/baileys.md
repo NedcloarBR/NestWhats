@@ -215,6 +215,8 @@ no word for:
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections; this account's without an id |
 | `getCommunities()` | The communities this account is in |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Text, or one image or video, posted by WhatsApp at `at`, and cancelling it until then |
+| `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username, and the key people need besides it |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, as a canonical LID id, and contacts' usernames; `contact.username` shows what WhatsApp shared |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a LID-only contact for their number, or shares this account's |
 | `sendRaw(chatId, content, options)` | Anything else, with Baileys' whole option surface |
 
@@ -399,6 +401,7 @@ hiding them behind `raw`:
 |---|---|
 | `createCommunity` / `readCommunity` / `listCommunities` | Communities, the groups that hold groups |
 | `scheduleMessage` | Messages WhatsApp posts later |
+| `usernames` | Usernames, this account's and other people's |
 | `readCatalog` | Business catalogs, this account's or another's |
 | `createNewsletter` / `readNewsletter` | Channels, by id or invite code |
 | `joinGroup` | Joining a group by invite code |

@@ -82,13 +82,17 @@ import {
 	type BaileysCatalogPage,
 	BaileysChat,
 	BaileysContact,
+	type BaileysContactUsername,
 	type BaileysInteractiveReply,
 	type BaileysLogger,
 	BaileysMessage,
 	BaileysNewsletter,
 	type BaileysPollVote,
 	type BaileysPrivacySettings,
+	type BaileysResolvedUsername,
 	type BaileysSocketHandle,
+	type BaileysUsernameAvailability,
+	type BaileysUsernameInfo,
 	sendAndWrap,
 	toCanonicalJid,
 	toNativeJid,
@@ -1714,6 +1718,63 @@ export class BaileysAdapter
 		return metadata?.isCommunity
 			? new BaileysChat(jid, metadata, this)
 			: undefined;
+	}
+
+	/** `usernames` — a Baileys-only capability, registered by this package. This account's username and key. */
+	public getUsername(): Promise<BaileysUsernameInfo> {
+		return this.socket.getUsername();
+	}
+
+	public async setUsername(username: string): Promise<void> {
+		await this.socket.setUsername(username);
+	}
+
+	public async removeUsername(): Promise<void> {
+		await this.socket.removeUsername();
+	}
+
+	/** Whether a username is free, with suggestions when it is not. */
+	public checkUsernameAvailability(
+		username: string,
+	): Promise<BaileysUsernameAvailability> {
+		return this.socket.checkUsernameAvailability(username);
+	}
+
+	/** The PIN people need, besides the username, to start a chat with this account. */
+	public async setUsernameKey(key: string): Promise<void> {
+		await this.socket.setUsernameKey(key);
+	}
+
+	public async removeUsernameKey(): Promise<void> {
+		await this.socket.removeUsernameKey();
+	}
+
+	/**
+	 * Who has a username. `undefined` when nobody does.
+	 *
+	 * @param key - the username key, when that account has one.
+	 */
+	public async resolveUsername(
+		username: string,
+		key?: string,
+	): Promise<BaileysResolvedUsername | undefined> {
+		const resolved = await this.socket.resolveUsername(username, { key });
+		if (!resolved) return undefined;
+		if ("keyRequired" in resolved) return resolved;
+		return { id: toCanonicalJid(resolved.lid), username: resolved.username };
+	}
+
+	/** The usernames of some contacts, asked of WhatsApp. */
+	public async getUsernames(
+		...contactIds: string[]
+	): Promise<BaileysContactUsername[]> {
+		const found = await this.socket.fetchUsernames(
+			...contactIds.map(toNativeJid),
+		);
+		return found.map(({ id, username }) => ({
+			id: toCanonicalJid(id),
+			username,
+		}));
 	}
 
 	/** `listCommunities` — a Baileys-only capability, registered by this package. */

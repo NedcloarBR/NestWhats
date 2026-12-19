@@ -13,3 +13,4 @@ export * from "./privacy.js";
 export * from "./rich-send.js";
 export * from "./socket-handle.js";
 export * from "./timestamp.js";
+export * from "./username.js";

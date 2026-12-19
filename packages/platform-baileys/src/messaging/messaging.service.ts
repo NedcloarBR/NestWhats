@@ -25,7 +25,11 @@ import {
 	type BaileysCatalogOptions,
 	type BaileysCatalogPage,
 	type BaileysChat,
+	type BaileysContactUsername,
 	type BaileysMessage,
+	type BaileysResolvedUsername,
+	type BaileysUsernameAvailability,
+	type BaileysUsernameInfo,
 	type GroupStatusOptions,
 	type ImagePoll,
 	type InteractiveMessageOptions,
@@ -218,6 +222,62 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			chatId,
 			messageId,
 		);
+	}
+
+	/** This account's username, its state and its key. */
+	public getUsername(options?: MessagingOptions): Promise<BaileysUsernameInfo> {
+		return this.getBaileysAdapter(options?.client).getUsername();
+	}
+
+	public setUsername(
+		username: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setUsername(username);
+	}
+
+	public removeUsername(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).removeUsername();
+	}
+
+	public checkUsernameAvailability(
+		username: string,
+		options?: MessagingOptions,
+	): Promise<BaileysUsernameAvailability> {
+		return this.getBaileysAdapter(options?.client).checkUsernameAvailability(
+			username,
+		);
+	}
+
+	public setUsernameKey(
+		key: string,
+		options?: MessagingOptions,
+	): Promise<void> {
+		return this.getBaileysAdapter(options?.client).setUsernameKey(key);
+	}
+
+	public removeUsernameKey(options?: MessagingOptions): Promise<void> {
+		return this.getBaileysAdapter(options?.client).removeUsernameKey();
+	}
+
+	/** Who has a username; `undefined` when nobody does. */
+	public resolveUsername(
+		username: string,
+		key?: string,
+		options?: MessagingOptions,
+	): Promise<BaileysResolvedUsername | undefined> {
+		return this.getBaileysAdapter(options?.client).resolveUsername(
+			username,
+			key,
+		);
+	}
+
+	/** The usernames of some contacts. */
+	public getUsernames(
+		contactIds: string[],
+		options?: MessagingOptions,
+	): Promise<BaileysContactUsername[]> {
+		return this.getBaileysAdapter(options?.client).getUsernames(...contactIds);
 	}
 
 	/** One page of a business's catalog; this account's when `businessId` is omitted. */

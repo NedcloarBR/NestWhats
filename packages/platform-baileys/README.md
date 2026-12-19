@@ -99,6 +99,7 @@ What Baileys has that the core has no name for is added to the vocabulary rather
 | `readCommunity` | `getCommunity(id)` | Fetches a community this account is in, as the same chat. `undefined` otherwise. |
 | `listCommunities` | `getCommunities()` | The communities this account is in, as chats. |
 | `scheduleMessage` | `scheduleMessage(chatId, content, at)` | Text, or one image or video, that WhatsApp posts at `at` (a `Date` or unix seconds). `unscheduleMessage(chatId, messageId)` cancels it until then. Baileys keeps what cancelling needs in `scheduledMessageCache`, in memory unless you pass a persistent store in the options. Scheduled messages from others reach `messageUpsert` once posted. |
+| `usernames` | `getUsername()` | This account's username, whether it is active or reserved, and its key — the PIN people need besides the username to start a chat. `setUsername`, `removeUsername`, `checkUsernameAvailability` (with suggestions), `setUsernameKey` and `removeUsernameKey` change them. `resolveUsername(username, key?)` answers who has one, as a canonical LID id, or `{ keyRequired: true }`; `getUsernames(...ids)` asks for contacts' usernames, and `contact.username` shows what WhatsApp has shared. As numbers become private, a username is how people find an account. |
 | `readCatalog` | `getCatalog(businessId?, { limit, cursor }?)` | One page of a business's products — this account's when the id is omitted — and the `nextCursor` for the next page. `getCollections(businessId?, limit?)` gives the catalog's collections. Creating and editing products is not offered: WhatsApp moved it to a service Baileys does not speak yet. |
 | `createNewsletter` | `createNewsletter(name, description?)` | Starts a channel. Comes back as a `BaileysNewsletter`. |
 | `readNewsletter` | `getNewsletter(idOrInviteCode)` | Fetches a channel by canonical `…@newsletter` id, or by the invite code after `whatsapp.com/channel/` for one this account does not follow yet. |
@@ -455,6 +456,8 @@ export class StoryService {
 | `getCatalog(businessId?, catalogOptions?)` / `getCollections(businessId?, limit?)` | A business's catalog, a page at a time, and its collections. |
 | `getCommunities()` | The communities this account is in. |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | A message WhatsApp posts later, and cancelling it before then. |
+| `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username and its key. |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, and contacts' usernames. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
 ```typescript
