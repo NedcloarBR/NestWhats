@@ -339,6 +339,12 @@ export class BaileysAdapter
 	private auth?: BaileysAuthSession;
 	public readonly baileysLogger: BaileysLogger;
 	private readonly logger = new Logger(BaileysAdapter.name);
+
+	/** The proxy agent from the options, which media downloads share with the socket. */
+	public get fetchAgent(): BaileysAdapterOptions["fetchAgent"] {
+		return this.options.fetchAgent;
+	}
+
 	private readonly options: BaileysAdapterOptions;
 	private readonly messages: MessageCache;
 	private readonly chatStore: ChatStore | undefined;

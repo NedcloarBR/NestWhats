@@ -247,7 +247,7 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		const data = await downloadMediaMessage(
 			this.raw,
 			"buffer",
-			{},
+			{ agent: this.handle.fetchAgent },
 			{
 				logger: this.handle.baileysLogger,
 				reuploadRequest: this.handle.socket.updateMediaMessage,
@@ -268,7 +268,7 @@ export class BaileysMessage implements NestWhatsMessage<WAMessage> {
 		const stream = await downloadMediaMessage(
 			this.raw,
 			"stream",
-			{},
+			{ agent: this.handle.fetchAgent },
 			{
 				logger: this.handle.baileysLogger,
 				reuploadRequest: this.handle.socket.updateMediaMessage,
