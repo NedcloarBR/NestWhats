@@ -206,8 +206,9 @@ portável não tem como dizer:
 | `sendHdMedia(chatId, media, hd)` | Envia `media` e depois `hd` como a cópia em resolução cheia |
 | `sendAlbum(chatId, items)` | Duas ou mais imagens e vídeos agrupados num álbum |
 | `sendImagePoll(chatId, poll)` | Uma enquete cujas opções são imagens; os votos chegam como `pollVote` |
+| `sendEvent(chatId, { name, startsAt, endsAt?, location?, call? })` | Um evento que as pessoas respondem com vou, não vou ou talvez. As respostas chegam como `eventResponse` |
 | `sendSticker(chatId, sticker, { sound? })` | Uma figurinha, com som quando um é dado |
-| `sendStickerPack(chatId, pack)` | Até 60 figurinhas que quem recebe abre e salva como um pacote |
+| `sendStickerPack(chatId, pack)` | Até 60 figurinhas que quem recebe abre e salva como um pacote; um pacote recebido é baixado como ZIP |
 | `sendInteractive(chatId, content)` | Botões de native flow — respostas rápidas ou chamadas para ação — ou um carrossel de cards |
 | `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou botões de resposta, enviados como respostas rápidas que todo cliente mostra |
 | `postStatus(content, { audience, mentions })` | Um status mencionando até cinco contatos ou grupos |
@@ -221,7 +222,7 @@ portável não tem como dizer:
 | `getCommunities()` | As comunidades de que esta conta participa |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Texto, ou uma imagem ou um vídeo, que o WhatsApp publica em `at`, e o cancelamento até lá |
 | `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | O nome de usuário desta conta, e a chave que as pessoas precisam além dele |
-| `resolveUsername(name, key?)` / `getUsernames(ids)` | Quem tem um nome de usuário, como id LID canônico, e os nomes de usuário de contatos; `contact.username` mostra o que o WhatsApp compartilhou |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Quem tem um nome de usuário, como id LID canônico, e os nomes de usuário de contatos; `contact.username` e `message.senderUsername` mostram o que o WhatsApp compartilhou |
 | `getAgents()` / `getChatAssignment(chatId)` / `getAssignedChats(agent)` / `assignChat(chatId, agent)` / `unassignChat(chatId)` | Conversas do WhatsApp Business e os atendentes a que estão atribuídas; `agentUpdate` e `chatAssignmentUpdate` acompanham as mudanças |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Pede o número a um contato só com LID, ou compartilha o desta conta |
 | `sendRaw(chatId, content, options)` | Todo o resto, com a superfície inteira de opções do Baileys |
@@ -473,13 +474,14 @@ A lista nativa é derivada do próprio `BaileysEventMap` do Baileys, e uma
 checagem em tempo de compilação quebra o build nomeando qualquer evento que a
 dependência acrescentar e este pacote não tiver listado.
 
-Quatro eventos não vêm de evento nenhum do Baileys:
+Cinco eventos não vêm de evento nenhum do Baileys:
 
 | Evento | Carrega |
 |---|---|
 | `passkeyChallenge` | O WhatsApp pediu a passkey da conta e não há signer configurado |
 | `passkeyResult` | Como um pareamento por passkey terminou |
 | `pollVote` | Alguém votou numa enquete, com a apuração inteira |
+| `eventResponse` | A resposta de uma pessoa a um evento: `going`, `notGoing` ou `maybe`. Uma resposta posterior a substitui |
 | `interactiveReply` | `{ response, message }` quando alguém toca num botão, numa linha de lista ou num native flow |
 
 ```typescript

@@ -126,7 +126,7 @@ if (community?.createLinkedGroup) {
 }
 ```
 
-A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `post(content, { subscriberOnly })`, `editPost(post, text)`, `deletePost(post)`, `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
+A `BaileysNewsletter` carries what a follower can do — `follow`, `unfollow`, `mute`, `unmute`, `react(serverId, emoji)` — and what an admin can do — `post(content, { subscriberOnly })`, `editPost(post, text)`, `deletePost(post)`, `setName`, `setDescription`, `setPicture`, `removePicture`, `transferOwnership`, `delete` — plus `inviteCode`, `subscriberCount`, `isVerified`, `isMuted`, `channelHandle`, `role` (what this account is to the channel), and `getSubscriberCount()` for a fresh number. WhatsApp answers at call time whether this account may. Posts from followed channels arrive through `messagesUpsert` with a `…@newsletter` chat id; there is no method to fetch past posts, since Baileys returns the raw stanza for that and does not decode it.
 
 ```typescript
 const channel = await client.getNewsletter('0029VaAbCdEfGhIjKlMnOp');  // invite code
@@ -404,6 +404,7 @@ Adapter-only events, from no Baileys event:
 
 - `passkeyChallenge` and `passkeyResult`, for pairing by passkey.
 - `pollVote` — the whole tally after a vote, which needs the poll's options, so it fires only while that poll is still in the message cache.
+- `eventResponse` — one person's answer to an event: `{ messageId, chatId, responderId, answer, extraGuests }`, with `answer` as `going`, `notGoing` or `maybe`. A later answer from the same person replaces it.
 - `interactiveReply` — `{ response, message }` when someone taps a button, a list row or a native flow. The reply is also an ordinary `messageUpsert`; `response` is Baileys' one shape for every kind of answer.
 - With the `voip` option: `incomingCall`, `missedCall`, `callEndedElsewhere`, `groupCallNotice` and `voipError`. See [Calls](#-calls).
 
@@ -444,6 +445,7 @@ export class StoryService {
 | `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy. Both images or both videos; making the smaller one is up to you. |
 | `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album. Returns the album message, then each item. |
 | `sendImagePoll(chatId, { name, options: [{ name, image }] })` | A poll whose options are pictures. Votes arrive as `pollVote`. |
+| `sendEvent(chatId, { name, startsAt, endsAt?, location?, call? })` | An event people answer going, not going or maybe. Answers arrive as `eventResponse`. |
 | `sendSticker(chatId, sticker, { sound?, isAnimated? })` | A sticker, with a sound when one is given: Ogg Opus or MP4/M4A, at most 1 MB and 30 seconds. Whether it is animated is read from the WebP. |
 | `sendStickerPack(chatId, { name, publisher, cover, stickers: [{ image, emojis? }] })` | Up to 60 stickers that recipients open and save as one pack. The cover needs `sharp` or `jimp` unless it is a PNG. |
 | `sendInteractive(chatId, { body, nativeFlow \| carousel })` | Native flow buttons — quick replies (up to 10) or call-to-action buttons (up to 3), never both — or a carousel of cards. |
@@ -462,7 +464,7 @@ export class StoryService {
 | `getCommunities()` | The communities this account is in. |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | A message WhatsApp posts later, and cancelling it before then. |
 | `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username and its key. |
-| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, and contacts' usernames. |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, and contacts' usernames. `contact.username` and `message.senderUsername` show what WhatsApp shared. `validateUsername(name)`, exported by the package, names the rule a username breaks. |
 | `getAgents()` / `getChatAssignment(chatId)` / `getAssignedChats(agent)` / `assignChat(chatId, agent)` / `unassignChat(chatId)` | WhatsApp Business chats and the agents they are assigned to. |
 | `sendRaw(chatId, content, { sendOptions })` | Anything else: Baileys' full `AnyMessageContent` and `MiscMessageGenerationOptions`. |
 
@@ -644,7 +646,7 @@ Learned from [Baileys' own documentation](https://baileys.wiki), and worth knowi
 - **A malformed chat modification can log the account out of every device.** That is why `archive`, `markRead`, `clearMessages` and `delete` refuse without a marker rather than sending something incomplete.
 - **Appearing online silences the phone.** WhatsApp treats a connected client as the active session, so the paired phone stops getting push notifications. `markOnlineOnConnect: false` avoids it.
 - **History depends on the device identity.** A desktop `deviceName` makes WhatsApp send considerably more history than a mobile one; `syncFullHistory` decides how much of it is asked for, at the cost of startup time and memory.
-- **Media expires on WhatsApp's servers.** `message.downloadMedia()` asks the phone to re-upload once and answers `undefined` when even that fails, rather than throwing.
+- **Media expires on WhatsApp's servers.** `message.downloadMedia()` asks the phone to re-upload once and answers `undefined` when even that fails, rather than throwing. A received sticker pack downloads as a ZIP.
 - **Invite codes are codes, not URLs.** Pass the part after `chat.whatsapp.com/`.
 
 ## 📖 License

@@ -204,8 +204,9 @@ no word for:
 | `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy |
 | `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album |
 | `sendImagePoll(chatId, poll)` | A poll whose options are pictures; votes arrive as `pollVote` |
+| `sendEvent(chatId, { name, startsAt, endsAt?, location?, call? })` | An event people answer going, not going or maybe. Answers arrive as `eventResponse` |
 | `sendSticker(chatId, sticker, { sound? })` | A sticker, with a sound when one is given |
-| `sendStickerPack(chatId, pack)` | Up to 60 stickers recipients open and save as one pack |
+| `sendStickerPack(chatId, pack)` | Up to 60 stickers recipients open and save as one pack; a received one downloads as a ZIP |
 | `sendInteractive(chatId, content)` | Native flow buttons — quick replies or call-to-action — or a carousel of cards |
 | `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or reply buttons, sent as quick replies every client renders |
 | `postStatus(content, { audience, mentions })` | A status mentioning up to five contacts or groups |
@@ -219,7 +220,7 @@ no word for:
 | `getCommunities()` | The communities this account is in |
 | `scheduleMessage(chatId, content, at)` / `unscheduleMessage(chatId, messageId)` | Text, or one image or video, posted by WhatsApp at `at`, and cancelling it until then |
 | `getUsername()` / `setUsername(name)` / `removeUsername()` / `checkUsernameAvailability(name)` / `setUsernameKey(key)` / `removeUsernameKey()` | This account's username, and the key people need besides it |
-| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, as a canonical LID id, and contacts' usernames; `contact.username` shows what WhatsApp shared |
+| `resolveUsername(name, key?)` / `getUsernames(ids)` | Who has a username, as a canonical LID id, and contacts' usernames; `contact.username` and `message.senderUsername` show what WhatsApp shared |
 | `getAgents()` / `getChatAssignment(chatId)` / `getAssignedChats(agent)` / `assignChat(chatId, agent)` / `unassignChat(chatId)` | WhatsApp Business chats and the agents they are assigned to; `agentUpdate` and `chatAssignmentUpdate` follow the changes |
 | `requestPhoneNumber(chatId)` / `sharePhoneNumber(chatId)` | Asks a LID-only contact for their number, or shares this account's |
 | `sendRaw(chatId, content, options)` | Anything else, with Baileys' whole option surface |
@@ -469,13 +470,14 @@ The native list is derived from Baileys' own `BaileysEventMap`, and a compile
 check fails the build naming any event the dependency adds and this package has
 not listed.
 
-Four events come from no Baileys event at all:
+Five events come from no Baileys event at all:
 
 | Event | Carries |
 |---|---|
 | `passkeyChallenge` | WhatsApp asked for the account's passkey and no signer is configured |
 | `passkeyResult` | How a passkey pairing ended |
 | `pollVote` | Someone voted on a poll, with the whole tally |
+| `eventResponse` | One person's answer to an event: `going`, `notGoing` or `maybe`. A later one replaces it |
 | `interactiveReply` | `{ response, message }` when someone taps a button, a list row or a native flow |
 
 ```typescript
