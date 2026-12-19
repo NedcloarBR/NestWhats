@@ -241,7 +241,7 @@ By default each client keeps its credentials in a `session-<name>` folder inside
 
 | Store | For |
 |---|---|
-| `SqliteAuthStore({ dir })` | Baileys' own `useSqliteAuthState`, one `session-<name>.sqlite` per client. Atomic and safe across processes. Needs `better-sqlite3`. |
+| `SqliteAuthStore({ dir, driver? })` | Baileys' own `useSqliteAuthState`, one `session-<name>.sqlite` per client. Atomic and safe across processes. Runs on `better-sqlite3` when it is installed, otherwise on Node's built-in `node:sqlite` (Node 22.13+); `driver` picks one. Both read the same files. |
 | `createAuthStore({ … })` | The database the application already uses, through its own ORM or client. |
 | `MemoryAuthStore()` | Tests and throwaway clients: nothing survives a restart. |
 | `MultiFileAuthStore({ dir })` | The default. Development only. |

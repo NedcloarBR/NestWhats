@@ -116,7 +116,7 @@ secret. The adapter logs a warning while it is in use. Pick a store with
 
 | Store | For |
 |---|---|
-| `SqliteAuthStore({ dir })` | Baileys' own SQLite state, one file per client. Atomic and safe across processes. Needs `better-sqlite3`. |
+| `SqliteAuthStore({ dir, driver? })` | Baileys' own SQLite state, one file per client. Atomic and safe across processes. Runs on `better-sqlite3` when installed, otherwise on Node's built-in `node:sqlite` (Node 22.13+). |
 | `createAuthStore({ … })` | The database the application already uses, through its own ORM or client |
 | `MemoryAuthStore()` | Tests and throwaway clients; nothing survives a restart |
 | `MultiFileAuthStore({ dir })` | The default. Development only. |

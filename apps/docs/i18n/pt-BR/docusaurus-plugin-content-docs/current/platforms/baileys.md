@@ -116,7 +116,7 @@ uso. Escolha um store com `authStore`:
 
 | Store | Para |
 |---|---|
-| `SqliteAuthStore({ dir })` | O estado SQLite do próprio Baileys, um arquivo por client. Atômico e seguro entre processos. Precisa do `better-sqlite3`. |
+| `SqliteAuthStore({ dir, driver? })` | O estado SQLite do próprio Baileys, um arquivo por client. Atômico e seguro entre processos. Usa o `better-sqlite3` quando ele está instalado e, senão, o `node:sqlite` nativo do Node (22.13+). |
 | `createAuthStore({ … })` | O banco que a aplicação já usa, pelo ORM ou client dela |
 | `MemoryAuthStore()` | Testes e clients descartáveis; nada sobrevive a um restart |
 | `MultiFileAuthStore({ dir })` | O padrão. Só para desenvolvimento. |
