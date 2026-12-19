@@ -206,6 +206,8 @@ portável não tem como dizer:
 | `sendHdMedia(chatId, media, hd)` | Envia `media` e depois `hd` como a cópia em resolução cheia |
 | `sendAlbum(chatId, items)` | Duas ou mais imagens e vídeos agrupados num álbum |
 | `sendImagePoll(chatId, poll)` | Uma enquete cujas opções são imagens; os votos chegam como `pollVote` |
+| `sendSticker(chatId, sticker, { sound? })` | Uma figurinha, com som quando um é dado |
+| `sendStickerPack(chatId, pack)` | Até 60 figurinhas que quem recebe abre e salva como um pacote |
 | `sendInteractive(chatId, content)` | Botões de native flow — respostas rápidas ou chamadas para ação — ou um carrossel de cards |
 | `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | Uma lista de seleção única, ou os botões de resposta antigos |
 | `postStatus(content, { audience, mentions })` | Um status mencionando até cinco contatos ou grupos |

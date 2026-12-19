@@ -37,6 +37,8 @@ import {
 	type ListOptions,
 	postGroupStatus,
 	type ReplyButtonsOptions,
+	type StickerOptions,
+	type StickerPack,
 	sendAlbum,
 	sendAndWrap,
 	sendHdMedia,
@@ -44,6 +46,8 @@ import {
 	sendInteractive,
 	sendList,
 	sendReplyButtons,
+	sendSticker,
+	sendStickerPack,
 	toNativeJid,
 } from "../structures/index.js";
 import type {
@@ -166,6 +170,34 @@ export class BaileysMessagingService extends NestWhatsMessagingService {
 			this.getBaileysAdapter(options?.client),
 			toNativeJid(chatId),
 			poll,
+		);
+	}
+
+	/** Sends a sticker, with a sound when `stickerOptions.sound` is given. */
+	public sendSticker(
+		chatId: string,
+		sticker: NestWhatsMedia,
+		stickerOptions?: StickerOptions,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendSticker(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			sticker,
+			stickerOptions,
+		);
+	}
+
+	/** Sends up to 60 stickers as one pack recipients open and save. */
+	public sendStickerPack(
+		chatId: string,
+		pack: StickerPack,
+		options?: MessagingOptions,
+	): Promise<BaileysMessage> {
+		return sendStickerPack(
+			this.getBaileysAdapter(options?.client),
+			toNativeJid(chatId),
+			pack,
 		);
 	}
 

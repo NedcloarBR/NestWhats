@@ -204,6 +204,8 @@ no word for:
 | `sendHdMedia(chatId, media, hd)` | Sends `media`, then `hd` as its full-resolution copy |
 | `sendAlbum(chatId, items)` | Two or more images and videos grouped as one album |
 | `sendImagePoll(chatId, poll)` | A poll whose options are pictures; votes arrive as `pollVote` |
+| `sendSticker(chatId, sticker, { sound? })` | A sticker, with a sound when one is given |
+| `sendStickerPack(chatId, pack)` | Up to 60 stickers recipients open and save as one pack |
 | `sendInteractive(chatId, content)` | Native flow buttons — quick replies or call-to-action — or a carousel of cards |
 | `sendList(chatId, list)` / `sendReplyButtons(chatId, buttons)` | A single-select list, or the older reply buttons |
 | `postStatus(content, { audience, mentions })` | A status mentioning up to five contacts or groups |

@@ -13,5 +13,6 @@ export * from "./poll.js";
 export * from "./privacy.js";
 export * from "./rich-send.js";
 export * from "./socket-handle.js";
+export * from "./sticker.js";
 export * from "./timestamp.js";
 export * from "./username.js";
